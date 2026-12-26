@@ -26,10 +26,17 @@ what="${1:-all}"
 case "$what" in device|simulator|all) ;; *) usage ;; esac
 command -v go >/dev/null || { echo "build-fwprep-ios.sh: needs Go (tools/fwprep/go.mod)" >&2; exit 1; }
 
-# cgo needs a clang that targets iOS; xcrun resolves the host's Xcode clang.
+# cgo needs a clang that targets iOS with the SDK's sysroot; xcrun resolves
+# the host's Xcode clang and SDKs.
 CC_BIN="$(xcrun --sdk iphoneos --find clang 2>/dev/null || command -v clang || true)"
 if [ -z "$CC_BIN" ]; then
   echo "build-fwprep-ios.sh: needs Xcode clang (xcrun --sdk iphoneos --find clang)" >&2
+  exit 1
+fi
+SDK_DEV="$(xcrun --sdk iphoneos --show-sdk-path 2>/dev/null || true)"
+SDK_SIM="$(xcrun --sdk iphonesimulator --show-sdk-path 2>/dev/null || true)"
+if [ -z "$SDK_DEV" ] || [ -z "$SDK_SIM" ]; then
+  echo "build-fwprep-ios.sh: needs the iPhone SDKs (xcrun --show-sdk-path)" >&2
   exit 1
 fi
 
@@ -48,12 +55,15 @@ build_one() {
   mkdir -p "$out"
   echo "build-fwprep-ios.sh: $name (GOARCH=$goarch simulator=$simulator)"
   if [ "$simulator" = 1 ]; then
-    (cd "$work/fwprep" && CGO_ENABLED=1 GOOS=ios GOARCH="$goarch" SIMULATOR=1 \
-      CC="$CC_BIN" ./with-apfs.sh build -trimpath -buildmode=c-archive -o "$OLDPWD/$out/libfwprep.a" .)
+    sdk="$SDK_SIM"
   else
-    (cd "$work/fwprep" && CGO_ENABLED=1 GOOS=ios GOARCH="$goarch" \
-      CC="$CC_BIN" ./with-apfs.sh build -trimpath -buildmode=c-archive -o "$OLDPWD/$out/libfwprep.a" .)
+    sdk="$SDK_DEV"
   fi
+  # -isysroot in CC: Go's cgo driver passes CC through, and the iOS SDK headers
+  # (stdlib.h, pthread.h) are only found under the SDK sysroot.
+  (cd "$work/fwprep" && CGO_ENABLED=1 GOOS=ios GOARCH="$goarch" \
+    CC="$CC_BIN -isysroot $sdk" CGO_CFLAGS="-isysroot $sdk" \
+    ./with-apfs.sh build -trimpath -buildmode=c-archive -o "$OLDPWD/$out/libfwprep.a" .)
 }
 
 case "$what" in
