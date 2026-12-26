@@ -10,12 +10,16 @@
 #
 #   scripts/build-ikernel-ios.sh [device|simulator|all]   (all by default)
 #
-# Reuses the kernel source list from CMakeLists.txt (the Android build).
-# The Darwin port itself (trap.cpp/signals.cpp/entry.S and the Linux-isms in
-# shm/vm/path/...) is the remaining kernel work; this script is the build
-# harness it plugs into, mirroring scripts/build.sh for Android.
+# The source list mirrors the Android build's (CMakeLists.txt). What stands
+# between this archive and a booting guest on iOS is the Darwin port, not the
+# harness: the kernel sources use Linux-only APIs throughout (seccomp in
+# signals.cpp, epoll/eventfd/inotify, futex and prctl in threads/locks,
+# getrandom in aks.h, /proc/self/maps in maps_reader.h, and the guest-entry
+# assembly's Android TLS/shadow-call-stack assumptions in entry.S). Each of
+# those needs a Darwin equivalent before the archive links, let alone boots;
+# this script compiles what it can and says plainly where it stops.
 #
-# Output: build/ios/libikernel.a (device), build/ios/libikernel-sim.a.
+# Output: build/ios/libikernel-device.a, build/ios/libikernel-sim.a.
 set -eu
 cd "$(dirname "$0")/.."
 usage() { echo "usage: $0 [device|simulator|all]" >&2; exit 2; }
@@ -46,11 +50,21 @@ build_one() {
   echo "build-ikernel-ios.sh: $name (arch=$arch sdk=$sdk)"
   objs="$out/ikernel-$name"
   mkdir -p "$objs"
+  failed=""
   for src in $SRCS; do
     obj="$objs/$(basename "$src" .cpp).o"
-    xcrun --sdk "$sdk" clang++ $CXX_FLAGS -isysroot "$sdk" -arch "$arch" \
-      -I kernel -c "kernel/$src" -o "$obj"
+    if ! xcrun --sdk "$sdk" clang++ $CXX_FLAGS -isysroot "$sdk" -arch "$arch" \
+      -I kernel -c "kernel/$src" -o "$obj" 2>"$objs/$(basename "$src" .cpp).log"; then
+      echo "build-ikernel-ios.sh: kernel/$src does not compile for $name yet:" >&2
+      sed -n '1,6p' "$objs/$(basename "$src" .cpp).log" >&2
+      failed="$failed $src"
+    fi
   done
+  if [ -n "$failed" ]; then
+    echo "build-ikernel-ios.sh: $name: the Darwin port is not done for:$failed" >&2
+    echo "build-ikernel-ios.sh: see docs/ios-host-port.md (seccomp replacement is the go/no-go)" >&2
+    exit 1
+  fi
   xcrun --sdk "$sdk" clang++ $CXX_FLAGS -isysroot "$sdk" -arch "$arch" \
     -I kernel -c kernel/entry.S -o "$objs/entry.o"
   xcrun --sdk "$sdk" libtool -static -o "$out/libikernel-$name.a" "$objs"/*.o

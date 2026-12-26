@@ -11,12 +11,20 @@ struct PanelFrame {
 
 /// Client of ikernel's panel socket (`--panel-socket`): the guest streams
 /// frames here and receives touch from here, over a Unix-domain socket in the
-/// guest's home directory. The wire format is hostlink.h's: a 4-byte magic and
-/// type, then a type-sized payload; the framebuffer message carries its
-/// geometry in the header words.
+/// guest's home directory. The wire format is hostlink.h's, all little-endian
+/// with 16-byte server-to-client headers:
 ///
-/// This is the iOS host's display/touch bridge: frames become a CGImage for
-/// the SwiftUI panel, touches go back as panel messages.
+///   frame: u32 'IDFB', u32 width, u32 height, u32 sequence, then
+///          width * height * 4 bytes of RGBA
+///
+/// and 20-byte client-to-server records:
+///
+///   touch: u32 'IDTC', u32 finger, u32 phase (0 down, 1 move, 2 up,
+///          3 cancel), f32 x, f32 y (0..1 across the panel, origin top left)
+///
+/// The other hostlink messages (clock, keyboard LEDs, gamepad, sensors, ...)
+/// are skipped by their fixed 16-byte headers; 'IDCB' cursor images carry a
+/// pixel payload like 'IDFB' and are read past.
 final class PanelClient: NSObject, ObservableObject {
     @Published private(set) var isConnected = false
     @Published private(set) var frameSize: (width: Int, height: Int)?
@@ -28,11 +36,10 @@ final class PanelClient: NSObject, ObservableObject {
     private var readTask: Task<Void, Never>?
     private let queue = DispatchQueue(label: "dev.doubleapple.panel", qos: .userInteractive)
 
-    // hostlink.h message types (see kernel/hostlink.h).
-    private static let magic: UInt32 = 0x5041_4C44  // 'PALD' — must match hostlink.h
-    private static let msgFramebuffer: UInt32 = 1
-    private static let msgTouch: UInt32 = 2
-    private static let msgBrightness: UInt32 = 3
+    // hostlink.h magics, as little-endian u32 words.
+    private static let frameMagic: UInt32 = 0x4246_4449  // 'IDFB'
+    private static let cursorImageMagic: UInt32 = 0x4243_4449  // 'IDCB'
+    private static let touchMagic: UInt32 = 0x4354_4449  // 'IDTC'
 
     /// Connects to the panel socket at `path` (the guest home's panel.sock).
     func connect(path: String) {
@@ -43,7 +50,7 @@ final class PanelClient: NSObject, ObservableObject {
             guard fd >= 0 else { return }
             var addr = sockaddr_un()
             addr.sun_family = sa_family_t(AF_UNIX)
-            let bytes = Array(path.utf8Prefix(107))  // sun_path is 104 bytes on Darwin
+            let bytes = Array(path.utf8Prefix(103))  // sun_path is 104 bytes on Darwin
             withUnsafeMutablePointer(to: &addr.sun_path) { ptr in
                 ptr.withMemoryRebound(to: CChar.self, capacity: bytes.count + 1) { dest in
                     for (i, b) in bytes.enumerated() { dest[i] = CChar(bitPattern: b) }
@@ -88,18 +95,21 @@ final class PanelClient: NSObject, ObservableObject {
     /// Sends one touch contact. `x`/`y` are 0...1 across the panel.
     func sendTouch(phase: TouchPhase, id: Int, x: Double, y: Double) {
         guard fileDescriptor >= 0 else { return }
-        var header: [UInt32] = [Self.magic, Self.msgTouch, UInt32(bitPattern: Int32(phase.rawValue)),
-                                UInt32(id), Float(x).bitPattern, Float(y).bitPattern]
-        let data = Data(bytes: &header, count: header.count * 4)
+        var record = Data(capacity: 20)
+        record.append(contentsOf: Self.touchMagic.littleEndianBytes)
+        record.append(contentsOf: UInt32(id).littleEndianBytes)
+        record.append(contentsOf: UInt32(bitPattern: Int32(phase.rawValue)).littleEndianBytes)
+        record.append(contentsOf: Float(x).bitPattern.littleEndianBytes)
+        record.append(contentsOf: Float(y).bitPattern.littleEndianBytes)
         queue.async { [fd = fileDescriptor] in
-            _ = data.withUnsafeBytes { ptr in
-                Darwin.write(fd, ptr.baseAddress, data.count)
+            _ = record.withUnsafeBytes { ptr in
+                Darwin.write(fd, ptr.baseAddress, record.count)
             }
         }
     }
 
     enum TouchPhase: Int32 {
-        case down = 0, move = 1, up = 2
+        case down = 0, move = 1, up = 2, cancel = 3
     }
 
     // MARK: - Frames in
@@ -108,14 +118,14 @@ final class PanelClient: NSObject, ObservableObject {
         var header = [UInt8](repeating: 0, count: 16)
         while !Task.isCancelled {
             guard readExact(fd: fd, into: &header) else { break }
-            let words = header.withUnsafeBytes { $0.loadUnaligned(as: (UInt32, UInt32, UInt32, UInt32).self) }
-            guard words.0 == Self.magic else { break }
-            switch words.1 {
-            case Self.msgFramebuffer:
-                let w = Int(words.2 & 0xFFFF)
-                let h = Int((words.2 >> 16) & 0xFFFF)
-                let byteCount = Int(words.3)
-                guard w > 0, h > 0, byteCount == w * h * 4 else { continue }
+            let w0 = Self.le32(header, 0), w1 = Self.le32(header, 4)
+            let w2 = Self.le32(header, 8), w3 = Self.le32(header, 12)
+            switch w0 {
+            case Self.frameMagic:
+                // 'IDFB': u32 width, u32 height, u32 sequence, then RGBA pixels.
+                let w = Int(w1), h = Int(w2)
+                guard w > 0, h > 0, w <= 16384, h <= 16384 else { break }
+                let byteCount = w * h * 4
                 var pixels = Data(count: byteCount)
                 let ok = pixels.withUnsafeMutableBytes { buf -> Bool in
                     readExact(fd: fd, into: UnsafeMutableRawBufferPointer(buf))
@@ -126,16 +136,29 @@ final class PanelClient: NSObject, ObservableObject {
                     self.frameSize = (w, h)
                     self.onFrame?(frame)
                 }
-            case Self.msgBrightness:
-                continue  // the panel ignores brightness reports
+            case Self.cursorImageMagic:
+                // 'IDCB': u32 width, u32 height, u32 sequence, then RGBA pixels
+                // (the host shows the cursor itself; read past them).
+                let w = Int(w1), h = Int(w2)
+                guard w > 0, h > 0, w <= 4096, h <= 4096 else { break }
+                var sink = [UInt8](repeating: 0, count: w * h * 4)
+                guard readExact(fd: fd, into: &sink) else { break }
             default:
-                break
+                // Every other server-to-client message is a bare 16-byte
+                // header (clock, LEDs, power, sensor rates, cursor position,
+                // colour matrix, ...): nothing more to read.
+                continue
             }
+            _ = w3
         }
         await MainActor.run {
             self.isConnected = false
             self.frameSize = nil
         }
+    }
+
+    private static func le32(_ b: [UInt8], _ at: Int) -> UInt32 {
+        UInt32(b[at]) | UInt32(b[at + 1]) << 8 | UInt32(b[at + 2]) << 16 | UInt32(b[at + 3]) << 24
     }
 
     private func readExact(fd: Int32, into buffer: inout [UInt8]) -> Bool {
@@ -150,5 +173,12 @@ final class PanelClient: NSObject, ObservableObject {
             offset += n
         }
         return true
+    }
+}
+
+private extension FixedWidthInteger {
+    /// This integer's bytes in little-endian order, as they go on the wire.
+    var littleEndianBytes: [UInt8] {
+        withUnsafeBytes(of: littleEndian) { Array($0) }
     }
 }

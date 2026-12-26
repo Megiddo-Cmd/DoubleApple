@@ -72,7 +72,11 @@ final class BootController: ObservableObject {
             }
             // ikernel's main, linked as a library: runs launchd as the guest's
             // pid 1 and returns when the guest ends.
-            let exitCode = DoubleAppleIkernelMain(args)
+            // IkernelBridge.c's DoubleAppleIkernelMain takes a classic
+            // (argc, argv) pair, like the kernel's own main().
+            let exitCode = withCStringArray(args) { argv in
+                Int32(DoubleAppleIkernelMain(Int32(args.count), argv))
+            }
             await MainActor.run {
                 self.isRunning = false
                 if exitCode != 0 {
@@ -87,5 +91,16 @@ final class BootController: ObservableObject {
     /// the guest ends when its launchd exits or the app is quit.
     func stop() {
         // TODO(ios-host): in-process stop once ikernel exposes one.
+    }
+}
+
+/// Runs `body` with a null-terminated C argv built from `strings`.
+private func withCStringArray<T>(_ strings: [String],
+                                  _ body: (UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) throws -> T) rethrows -> T {
+    var cStrings: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) }
+    cStrings.append(nil)
+    defer { cStrings.forEach { if let p = $0 { free(p) } } }
+    return try cStrings.withUnsafeMutableBufferPointer { buf in
+        try body(buf.baseAddress!)
     }
 }

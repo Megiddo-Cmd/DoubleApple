@@ -217,8 +217,18 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.doubleapple.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/../kernel $(SRCROOT)/DoubleApple";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/DoubleApple";
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../build/ios $(SRCROOT)/../build/ios/fwprep-device";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+					"-lz",
+					"-framework",
+					Security,
+					"-framework",
+					Foundation,
+				);
 				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -243,8 +253,18 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.doubleapple.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				HEADER_SEARCH_PATHS = "$(SRCROOT)/../kernel $(SRCROOT)/DoubleApple";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/DoubleApple";
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../build/ios $(SRCROOT)/../build/ios/fwprep-device";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+					"-lz",
+					"-framework",
+					Security,
+					"-framework",
+					Foundation,
+				);
 				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

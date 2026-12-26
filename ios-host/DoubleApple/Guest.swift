@@ -91,6 +91,18 @@ enum Guest: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The firmware archive's whole size (Device.ipswSize). The members are
+    /// fetched from their offsets inside this archive with HTTP range
+    /// requests; for Apple TV it is the whole OTA file.
+    var ipswSize: Int64 {
+        switch self {
+        case .mac: return 25_595_954_706
+        case .watch: return 5_578_255_034
+        case .tv: return 4_966_055_936
+        case .homeview: return 8_534_079_936
+        }
+    }
+
     /// The firmware's members the app downloads, the device tree first, with their
     /// sizes in the archive (Device.members / Device.sizes). For Apple TV the single
     /// member is the whole OTA update.

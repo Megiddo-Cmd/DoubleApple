@@ -104,7 +104,12 @@ final class FirmwareInstaller: ObservableObject {
             let exit = DoubleAppleFwprepRun(
                 firmwareDir.path,
                 staging.path,
-                Bundle.main.path(forResource: "ikernel", ofType: nil) ?? "",
+                // fwprep execs this path to run the guest's newfs_apfs for
+                // the Data volume. iOS cannot exec a bundled helper (only
+                // the signed main executable runs), so the path is the app
+                // executable itself; the in-process entry (FwprepBridge /
+                // ios_export.go) turns that into the linked ikernel call.
+                Bundle.main.executablePath ?? "",
                 guest.model,
                 home.path,
                 onLine)

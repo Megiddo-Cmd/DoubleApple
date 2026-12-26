@@ -45,32 +45,48 @@ the full install-and-boot flow wired:
 
 - `DoubleAppleApp.swift` — app entry point.
 - `Guest.swift` — the four guests, mirroring `Device.java` after the removal
-  (model, system, version/build, subdirectory, storage, firmware URL, download
-  members and sizes, install weights, panel width, installed/downloaded checks).
+  (model, system, version/build, subdirectory, storage, firmware URL and the
+  archive's whole size, download members and sizes, install weights, panel
+  width, installed/downloaded checks).
 - `GuestPickerView.swift` — pick a guest; shows installed state; opens setup.
-- `SetupView.swift` — the first-run flow per guest: device check, firmware
-  download, on-device preparation, boot, and the guest display (`PanelView`:
-  latest panel frame as an image, touch sent back to the guest).
-- `FirmwareDownloader.swift` — downloads the guest's firmware members from
-  Apple's servers member by member with HTTP range requests in 32 MiB chunks,
-  resuming from a `.part.chunks` sidecar after an interruption, exactly like
-  the Android panel's `FirmwareDownload`. A member is accepted whole only
-  when its recorded chunks cover its pinned size.
+- `SetupView.swift` — the first-run flow per guest: firmware download,
+  on-device preparation, boot, and the guest display (`PanelView`: latest
+  panel frame as an image, touch sent back to the guest).
+- `FirmwareDownloader.swift` — port of the Android panel's
+  `FirmwareDownload` + `FirmwareRange`: the IPSW is read from its end (EOCD,
+  ZIP64 end record, central directory) to find each member's offset in the
+  archive, the pinned compressed sizes are checked against the central
+  directory, and the members are fetched at those offsets with HTTP range
+  requests in 32 MiB chunks, resuming from a `.part.chunks` sidecar. A member
+  is promoted only after its CRC (the zip's) checks out; deflated members
+  (the device tree, the Mac's App cryptex) are inflated raw and CRC-checked
+  on the inflated bytes. Apple TV's OTA member is the whole `.aea` file from
+  offset 0. *(Implemented against the Java contract; not yet run end-to-end
+  on a device.)*
 - `FirmwareInstaller.swift` — runs fwprep in-process (linked Go c-archive,
   `scripts/build-fwprep-ios.sh`) through `DoubleAppleFwprepInstall`
   (`tools/fwprep/ios_export.go`, bridged by `FwprepBridge.c`), parsing the
   same `step`/`progress`/`error` stdout protocol the Android panel parses.
   The install builds `root.new/`; on `step done` + exit 0 the old `root/` is
   replaced and the staging renamed into place. A failed or stopped install
-  deletes its staging, so a retry starts clean.
+  deletes its staging, so a retry starts clean. The `-ikernel` path fwprep
+  would exec for the Data volume's `newfs_apfs` is never exec'd on iOS: the
+  export passes the app executable and `tools/fwprep/ikernel_ios.go` enters
+  the linked kernel in-process (`DoubleAppleIkernelRun`,
+  `IkernelBridge.c`) with the same argv the desktop build passes. *(Wired;
+  the fwprep c-archive builds in CI, but the install still needs a booting
+  kernel — see Status.)*
 - `BootController.swift` — boots ikernel linked in as a static library
   (`scripts/build-ikernel-ios.sh`, entered through `IkernelBridge.c`) with the
   Android panel's core arguments (`--root`, `--panel-socket`, `--audio-socket`,
   `--battery-socket`, `--torch-socket`, `/sbin/launchd`), on a background
-  thread. There is no in-process stop yet (see Status).
+  thread. There is no in-process stop yet (see Status). *(Wired; the kernel
+  does not compile for Darwin yet, so nothing boots.)*
 - `PanelClient.swift` — client of ikernel's panel socket (`kernel/hostlink.h`):
-  frames become images for the SwiftUI panel; touches go back as panel
-  messages.
+  `'IDFB'` frames (u32 width/height/sequence, then RGBA) become images for
+  the SwiftUI panel; touches go back as 20-byte `'IDTC'` records. *(Wire
+  format fixed to hostlink.h; the socket is served by the guest's
+  backboardd once the kernel boots.)*
 
 Builds: `scripts/build-ios-host.sh` builds `libfwprep.a` and `libikernel.a`
 first, then the app unsigned. The *iOS Host* workflow does the same on the
@@ -87,8 +103,9 @@ The Android host works because of three platform facts that do **not** hold on i
    on a background thread, forking guest processes in-process. Guest processes are
    `fork`ed children of the app — possible on iOS only within the app sandbox and only
    because they never exec; each guest is a fork of the already-mapped kernel image.
-   *(The linking and entry point are done: `scripts/build-ikernel-ios.sh` +
-   `IkernelBridge.c` + `BootController`.)*
+   *(The entry point and call chain are wired — `IkernelBridge.c` +
+   `BootController`, and fwprep's in-process `DoubleAppleIkernelRun` — but the
+   library itself does not compile for Darwin yet; see Status.)*
 2. **Trapping syscalls.** On Android, `ikernel` installs a `seccomp` filter so guest
    `svc #0x80` traps are intercepted (`kernel/signals.cpp: install_seccomp`, filtering
    on the guest PC range `[kGuestLo, kGuestHi)`). iOS has no seccomp for apps. The trap
@@ -105,20 +122,20 @@ The Android host works because of three platform facts that do **not** hold on i
    GPU *is* a Metal GPU: the guest's Metal calls can be forwarded to the host's Metal
    directly (the `gpu/` Metal bundle stubs already speak Metal), and the panel becomes
    a `CAMetalLayer`/`MTKView` instead of a Vulkan surface. This part gets easier, not harder.
-   *(The panel-socket display path is wired in `PanelClient`/`PanelView`; Metal
-   forwarding remains.)*
+   *(The panel-socket CPU path is wired in `PanelClient`/`PanelView` to
+   hostlink.h's actual format; Metal forwarding remains.)*
 
 Other host pieces and their iOS equivalents:
 
 | Android host piece | iOS host equivalent |
 | --- | --- |
-| `ProcessBuilder` + `libikernel.so` | linked kernel library, `fork` per guest process *(done: `BootController`)* |
+| `ProcessBuilder` + `libikernel.so` | linked kernel library, `fork` per guest process *(wired: `BootController`; kernel does not compile for Darwin yet)* |
 | `seccomp` syscall trap | exception-port / signal trap (spike required) |
-| PanelView (SurfaceView) + touch | panel-socket frames + touch (`PanelClient`, `PanelView`) *(done, CPU path)* |
+| PanelView (SurfaceView) + touch | panel-socket frames + touch (`PanelClient`, `PanelView`) *(wired, CPU path)* |
 | AudioTrack / Camera2 / SensorManager | AVAudioEngine / AVFoundation / CoreMotion |
 | `files/watch|mac|tv|homeview/` | `Documents/<guest>/` in the app sandbox *(done)* |
-| fwprep as `libfwprep.so` | fwprep as a linked Go library (cgo) *(done: `FirmwareInstaller`)* |
-| Downloads from `updates.cdn-apple.com` | `URLSession` range downloads *(done: `FirmwareDownloader`)* |
+| fwprep as `libfwprep.so` | fwprep as a linked Go library (cgo) *(c-archive builds in CI; install needs the booting kernel)* |
+| Downloads from `updates.cdn-apple.com` | `URLSession` range downloads *(ported: `FirmwareDownloader`)* |
 | Shared Android folder / SAF | file importer / security-scoped bookmarks |
 | BackgroundService | `BGTaskScheduler` (limited; guests effectively run while foregrounded) |
 
@@ -128,20 +145,31 @@ Other host pieces and their iOS equivalents:
    make it issue a trapped `svc`, and prove the parent kernel can answer it and resume
    the child. Everything else is engineering; this is the go/no-go question.
 2. Link `ikernel` as a static library; boot the smallest guest (watchOS, smallest
-   firmware) to a serial log with no display. *(Linking done; boot waits on 1.)*
-3. Add the `MTKView` panel + touch for that guest. *(Panel-socket path done.)*
-4. Wire fwprep on-device (Go cgo library) and the firmware download flow. *(Done.)*
+   firmware) to a serial log with no display. *(Entry wired; the kernel's Darwin
+   compile — Linux-only APIs in ~40 files, `entry.S`'s Android TLS assumptions,
+   and the seccomp replacement — waits on 1.)*
+3. Add the `MTKView` panel + touch for that guest. *(Panel-socket CPU path wired.)*
+4. Wire fwprep on-device (Go cgo library) and the firmware download flow.
+   *(Wired and contract-checked against the Android panel; end-to-end on a
+   device still pending the kernel.)*
 5. Repeat for tvOS/HomeView, then macOS (largest firmware, most daemons).
 
 ## Status
 
 - [x] iOS/iPadOS guests removed from the Android panel (`Device.java` + all callers).
 - [x] iOS host app skeleton (`ios-host/`): guest catalogue + picker UI.
-- [x] Firmware download on iOS (`FirmwareDownloader`: resumable range downloads).
-- [x] On-device fwprep (`FirmwareInstaller` + Go c-archive build).
-- [x] Boot wiring (`BootController` + ikernel static-library build + panel client).
-- [ ] Kernel library + trap spike (go/no-go). *The library build and entry point are
-  wired; the Darwin trap replacing seccomp is the remaining kernel work.*
+- [x] Firmware download ported (`FirmwareDownloader`: IPSW central-directory
+  plan, archive-offset range downloads, CRC, inflate). *Not yet run on a
+  device.*
+- [x] fwprep c-archive builds for iOS (`scripts/build-fwprep-ios.sh`, CI).
+  *The on-device install (`FirmwareInstaller`) is wired but needs the kernel
+  below to finish a `data` step.*
+- [x] Boot and panel wiring (`BootController` + `IkernelBridge` +
+  `PanelClient` to hostlink.h's wire format).
+- [ ] Kernel library + trap spike (go/no-go). *The entry point is wired; the
+  kernel does not compile for Darwin yet (`scripts/build-ikernel-ios.sh`
+  stops at the first Linux-only file), and the Darwin trap replacing seccomp
+  is the remaining kernel work. Nothing boots on iOS until this lands.*
 - [ ] In-process guest stop, audio/camera/sensor bridges, Metal forwarding.
 
 The Android panel (`app/`) is kept building-capable as the reference host and for the

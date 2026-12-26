@@ -11,7 +11,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -594,14 +593,15 @@ func makeDisk(root, ikernel string) error {
 	if err := os.MkdirAll(scratch, 0o755); err != nil {
 		return err
 	}
-	cmd := exec.Command(ikernel, "--root", root, "--scratch", scratch, "--panel-port", "0",
-		"/sbin/newfs_apfs", "-C", "-v", "System", "/dev/disk0s1")
-	cmd.Dir = filepath.Dir(root)
-	out, err := cmd.CombinedOutput()
+	// The firmware's own newfs_apfs formats the container. On Android and
+	// the desktop that is the ikernel executable; on iOS it cannot be one
+	// (only the signed main executable runs), so the linked kernel library
+	// is entered in-process instead (ikernel_ios.go).
+	runErr := runIkernelNewfs(ikernel, root, scratch)
 	os.RemoveAll(scratch)
 	if checkDiskHeader(image) != nil {
 		os.Remove(image)
-		return fmt.Errorf("newfs_apfs did not format disk0s1 (%v): %s", err, lastLines(out, 10))
+		return fmt.Errorf("newfs_apfs did not format disk0s1: %v", runErr)
 	}
 	return nil
 }
