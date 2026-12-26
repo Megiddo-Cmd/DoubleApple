@@ -59,12 +59,18 @@ build_one() {
   else
     sdk="$SDK_DEV"
   fi
+  # Go arch -> clang -arch name (amd64 is x86_64 to clang; arm64 is the same).
+  case "$goarch" in
+    arm64) clang_arch=arm64 ;;
+    amd64) clang_arch=x86_64 ;;
+    *) echo "build-fwprep-ios.sh: unsupported GOARCH $goarch" >&2; exit 1 ;;
+  esac
   # -isysroot and -arch in CC: Go's cgo driver passes CC through, and the iOS
   # SDK headers (stdlib.h, pthread.h) are only found under the SDK sysroot;
   # without -arch the host clang assembles for x86_64 (Intel runner) and the
   # arm64 runtime/cgo assembly fails.
   (cd "$work/fwprep" && CGO_ENABLED=1 GOOS=ios GOARCH="$goarch" \
-    CC="$CC_BIN -arch $goarch -isysroot $sdk" CGO_CFLAGS="-arch $goarch -isysroot $sdk" \
+    CC="$CC_BIN -arch $clang_arch -isysroot $sdk" CGO_CFLAGS="-arch $clang_arch -isysroot $sdk" \
     ./with-apfs.sh build -trimpath -buildmode=c-archive -o "$OLDPWD/$out/libfwprep.a" .)
 }
 
