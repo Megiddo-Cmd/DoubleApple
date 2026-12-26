@@ -33,15 +33,17 @@ env:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-26-intel  # macOS 26 Tahoe, Intel (x64)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
       - name: Xcode
         run: |
-          # Upstream CI pins Xcode 27.2 on its xcode-27 runners; on GitHub-hosted
-          # macos-latest use that Xcode when present, else the image default.
+          # Tahoe 26 Intel runner (macos-26-intel). Upstream CI pins Xcode 27.2 on
+          # its xcode-27 runners; use that Xcode here when the image carries it,
+          # else the image default. An Intel runner builds the simulator slice
+          # for x86_64 and the device slice for arm64 as usual.
           if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
             echo "DEVELOPER_DIR=/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer" >> "$GITHUB_ENV"
           fi
