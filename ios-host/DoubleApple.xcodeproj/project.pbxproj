@@ -6,6 +6,7 @@ objectVersion = 56;
 objects = {
 
 /* Begin PBXBuildFile section */
+		AE8A539EB9F340CA84C6C8AA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DB16BFDE0014446D8D6CDB71 /* Assets.xcassets */; };
 49E3996849734F1DB3365B65 /* DoubleAppleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49E3996849734F1DB3365B65 /* DoubleAppleApp.swift */; };
 46E44784C7414DE8893DA721 /* Guest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E44784C7414DE8893DA721 /* Guest.swift */; };
 D0B543FEFE084335A3F9D67A /* GuestPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B543FEFE084335A3F9D67A /* GuestPickerView.swift */; };
@@ -13,6 +14,7 @@ D0B543FEFE084335A3F9D67A /* GuestPickerView.swift in Sources */ = {isa = PBXBuil
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		DB16BFDE0014446D8D6CDB71 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 7A86C2F4BDB344939E475DA8 /* DoubleApple.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DoubleApple.app; sourceTree = BUILT_PRODUCTS_DIR; };
 49E3996849734F1DB3365B65 /* DoubleAppleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleAppleApp.swift; sourceTree = "<group>"; };
 46E44784C7414DE8893DA721 /* Guest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Guest.swift; sourceTree = "<group>"; };
@@ -161,7 +163,8 @@ name = Release;
 F5E197C3728347AF9F5481A6 /* Debug */ = {
 isa = XCBuildConfiguration;
 buildSettings = {
-CODE_SIGN_STYLE = Automatic;
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
 CURRENT_PROJECT_VERSION = 1;
 GENERATE_INFOPLIST_FILE = NO;
 INFOPLIST_FILE = DoubleApple/Info.plist;
@@ -181,7 +184,8 @@ name = Debug;
 CD2934B14B9D48CFB6158BC3 /* Release */ = {
 isa = XCBuildConfiguration;
 buildSettings = {
-CODE_SIGN_STYLE = Automatic;
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
 CURRENT_PROJECT_VERSION = 1;
 GENERATE_INFOPLIST_FILE = NO;
 INFOPLIST_FILE = DoubleApple/Info.plist;
