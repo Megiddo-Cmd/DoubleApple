@@ -40,7 +40,7 @@ if [ -f tools/fwprep/go-apfs-meta.patch ]; then
   patch -s -f -F 0 -d "$work/apfs" -p1 < tools/fwprep/go-apfs-meta.patch
 fi
 mkdir "$work/fwprep"
-cp -R tools/fwprep/go.mod tools/fwprep/go.sum tools/fwprep/*.go tools/fwprep/with-apfs.sh tools/fwprep/aea tools/fwprep/lzraven "$work/fwprep/"
+cp -R tools/fwprep/go.mod tools/fwprep/go.sum tools/fwprep/*.go tools/fwprep/with-apfs.sh tools/fwprep/*.patch tools/fwprep/aea tools/fwprep/lzraven "$work/fwprep/"
 printf '\nreplace github.com/blacktop/go-apfs => %s/apfs\n' "$work" >> "$work/fwprep/go.mod"
 
 # cgo needs a clang that targets iOS; xcrun resolves the host's Xcode clang.
