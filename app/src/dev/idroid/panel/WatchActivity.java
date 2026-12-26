@@ -54,7 +54,7 @@ public final class WatchActivity extends MainActivity {
     }
 
     static boolean available(Context c) {
-        return Device.selected(c) == Device.PHONE && Device.PHONE.installed(c) && Device.WATCH.installed(c);
+        return Device.selected(c).ios() && Device.defaultDevice().installed(c) && Device.WATCH.installed(c);  // DoubleApple: companion needs the removed iOS guest
     }
 
     // Kernel.class serializes callers in each process. A watch boot must not race
@@ -177,7 +177,7 @@ public final class WatchActivity extends MainActivity {
             bar.addView(pip, middle);
         }
         Button remote = control(a, R.string.companion_remote, R.drawable.nav_remote);
-        remote.setOnClickListener(v -> CompanionRemote.show(a, Device.PHONE));
+        remote.setOnClickListener(v -> CompanionRemote.show(a, Device.defaultDevice()));  // DoubleApple: was PHONE
         LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(-2, -2, 1);
         right.setMarginStart(Math.round(8 * a.getResources().getDisplayMetrics().density));
         bar.addView(remote, right);

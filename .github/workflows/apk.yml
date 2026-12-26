@@ -332,6 +332,14 @@ jobs:
             echo "::warning::no ANDROID_KEYSTORE secret: signed with a key made for this run"
           fi
 
+      - name: DoubleApple guests (no iOS/iPadOS guest)
+        run: |
+          # DoubleApple runs on iOS/iPadOS and guests watchOS/macOS/tvOS/HomeView only:
+          # the iPhone/iPad entries must stay gone from the panel's catalogue.
+          ! grep -rn 'Device\\.PHONE\\|Device\\.PAD' app/src --include='*.java'
+          grep -q 'new Device\\[\\] {MAC, WATCH, TV, HOMEVIEW}' app/src/dev/idroid/panel/Device.java
+          grep -q 'return false;' app/src/dev/idroid/panel/Device.java
+
       - name: APK
         id: apk
         run: |

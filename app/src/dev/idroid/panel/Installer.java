@@ -212,9 +212,7 @@ final class Installer {
                     return;
                 }
                 boolean newer = installed && bundled && GuestFiles.differs(activity, InstallJobs.HELPER, info.getParentFile());
-                int message = device == Device.PAD
-                        ? (installed ? R.string.helper_remove_pad : R.string.helper_install_pad)
-                        : (installed ? R.string.helper_remove_confirm : R.string.helper_install_confirm);
+                int message = (installed ? R.string.helper_remove_confirm : R.string.helper_install_confirm);  // DoubleApple: iPad strings removed
                 activity.runOnUiThread(() -> {
                     if (activity.isDestroyed() || activity.isFinishing() || Device.current(activity) != device) return;
                     Dialogs.Builder dialog = Dialogs.builder(activity)
@@ -714,7 +712,7 @@ final class Installer {
     }
 
     static boolean quickAction(Context c, byte command) {
-        return signal(new File(Device.PHONE.home(c), "quick-actions.fifo"), command);
+        return signal(new File(Device.current(c).home(c), "quick-actions.fifo"), command);  // DoubleApple: was PHONE home
     }
 
     static boolean checkNetwork(Context c, Device device) {

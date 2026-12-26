@@ -12,7 +12,7 @@ abstract class ClockLink implements Runnable {
     private volatile HostSocket phoneLink, watchLink;
 
     ClockLink(Context c, String path) {
-        phone = new File(Device.PHONE.home(c), path);
+        phone = new File(Device.defaultDevice().home(c), path);  // DoubleApple: was PHONE (iOS guest removed)
         watch = new File(Device.WATCH.home(c), path);
     }
 

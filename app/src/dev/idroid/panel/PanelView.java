@@ -383,8 +383,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         homeView = device == Device.HOMEVIEW;
         mac = device == Device.MAC;
         // The iPad takes an Apple Pencil; the iPhone and the Mac take none, so a mouse.
-        pen = new PenState(device == Device.PAD ? PenState.Target.PENCIL
-                : device == Device.PHONE || mac ? PenState.Target.MOUSE : PenState.Target.NONE);
+        pen = new PenState(mac ? PenState.Target.MOUSE : PenState.Target.NONE);  // DoubleApple: Pencil was iPad-only; pen is a mouse elsewhere
         penMouse = pen.mouse();
         pencil = pen.pencil();
         int slop = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -392,10 +391,10 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                 ? new TvRemote(slop, TvRemote.SURFACE_DP * getResources().getDisplayMetrics().density) : null;
         menuBar = mac ? new MacMenuBar(device.home(context), slop, this::sendDirect) : null;
         touchMouse = mac ? new MacTouchMouse(slop, this::sendContacts) : null;
-        phoneDisplayPrefs = device == Device.PHONE
+        phoneDisplayPrefs = device.ios()  // DoubleApple: was == PHONE
                 ? context.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE) : null;
         macTouchPrefs = mac ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
-        padZoomPrefs = device == Device.PAD ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
+        padZoomPrefs = null;  // DoubleApple: iPad zoom removed with the iPadOS guest
         if (mac) {
             setPointerIcon(PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL));
             naturalScroll = MacDesktop.effectiveNaturalScroll(MacDesktopPrefs.load(context));
@@ -406,7 +405,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         readyAtLatest = watch ? WATCH_READY_MS : mac ? MAC_READY_MS : READY_AT_LATEST_MS;
         saverOn = saverOnNow();
-        zoomButton = device == Device.PAD || homeView ? new ZoomButton(context) : null;
+        zoomButton = homeView ? new ZoomButton(context) : null;  // DoubleApple: was PAD||homeView
         if (device.ios()) setPointerIcon(android.view.PointerIcon.getSystemIcon(context, android.view.PointerIcon.TYPE_NULL));
         if (padZoomPrefs != null)
             zoomTakes = padZoomPrefs.getBoolean(PAD_ZOOM, true);

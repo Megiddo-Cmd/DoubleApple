@@ -1,0 +1,64 @@
+# Builds the DoubleApple iOS/iPadOS host app (ios-host/) on a Mac runner and keeps the
+# .app bundle as the run's artifact. This is the host that replaces the Android panel:
+# it runs watchOS, macOS, tvOS and HomeView guests (docs/ios-host-port.md). The build is
+# unsigned (no signing identity in CI); a signed device build needs a development team
+# and is left to a maintainer's Mac.
+name: iOS Host
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios-host/**'
+      - 'scripts/build-ios-host.sh'
+      - '.github/workflows/ios-host.yml'
+      - 'docs/ios-host-port.md'
+  pull_request:
+    paths:
+      - 'ios-host/**'
+      - 'scripts/build-ios-host.sh'
+      - '.github/workflows/ios-host.yml'
+      - 'docs/ios-host-port.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-host-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  XCODE_VERSION: "27.2"
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Xcode
+        run: |
+          DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$DEVELOPER_DIR" xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build iOS host (simulator, unsigned)
+        run: scripts/build-ios-host.sh simulator
+
+      - name: Archive app bundle
+        run: |
+          APP=$(find build/ios-host/DerivedData/Build/Products -maxdepth 2 -name 'DoubleApple.app' -type d | head -1)
+          test -n "$APP"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          mkdir -p out
+          cp -R "$APP" out/
+          (cd out && zip -qr DoubleApple-host.zip DoubleApple.app)
+          ls -lh out/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DoubleApple-host
+          path: out/
+          if-no-files-found: error

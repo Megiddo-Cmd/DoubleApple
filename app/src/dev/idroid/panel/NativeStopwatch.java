@@ -22,7 +22,7 @@ final class NativeStopwatch {
     private NativeStopwatch(Context c, boolean syncAlarms) {
         alarms = syncAlarms ? new NativeAlarms(c) : null;
         countdown = new NativeCountdown(c);
-        phone = new File(Device.PHONE.home(c), PATH);
+        phone = new File(Device.defaultDevice().home(c), PATH);  // DoubleApple: was PHONE (iOS guest removed)
         watch = new File(Device.WATCH.home(c), PATH);
     }
 

@@ -230,8 +230,8 @@ final class AudioLink {
 
     /** Whether the user opted in to system audio effects (normal mixer) for guest audio. */
     private boolean systemAudioEffects() {
-        return app != null && Device.current(app) == Device.PHONE
-                && app.getSharedPreferences("panel", 0)
+        return app != null && Device.current(app).ios()
+                && app.getSharedPreferences("panel", 0)  // DoubleApple: no iOS guest, so always false
                 .getBoolean(MainActivity.AUDIO_EFFECTS, false);
     }
 

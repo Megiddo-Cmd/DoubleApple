@@ -147,8 +147,8 @@ final class CellularLink {
     }
 
     static boolean supported(Context c) {
-        return Device.current(c) == Device.PHONE
-                && c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY);
+        return Device.current(c).ios()
+                && c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY);  // DoubleApple: phone-only link
     }
 
     static boolean optedIn(Context c) {

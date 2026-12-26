@@ -11,26 +11,12 @@ import java.nio.file.Files;
 
 /**
  * Each device has its own firmware. tools/fwprep/install.go lists the downloadable ones.
- * The iPhone uses files/ itself. Apple Watch, iPad, Mac, Apple TV and HomeView use
- * files/watch/, files/pad/, files/mac/, files/tv/ and files/homeview/. The welcome screen or
- * Settings selects one device at a time and records its model in files/device, absent for the
- * phone.
+ * Apple Watch, Mac, Apple TV and HomeView use files/watch/, files/mac/, files/tv/ and
+ * files/homeview/. The welcome screen or Settings selects one device at a time and records
+ * its model in files/device. iOS and iPadOS guests were removed in the DoubleApple fork:
+ * the host is now iOS/iPadOS itself, so only watchOS, macOS, tvOS and HomeView run as guests.
  */
 enum Device {
-    PHONE("iPhone14,7", "iPhone 14", "iPhone", "iOS", "27.2.1", "24B156", null,
-            "https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/"
-                    + "iPhone14,7_27.2.1_24B156_Restore.ipsw",
-            11435790353L,
-            new String[] {
-                    "Firmware/all_flash/DeviceTree.d27ap.im4p",
-                    "141-08824-252.dmg",
-                    "141-09773-235.dmg.aea",
-                    "141-10327-223.dmg.aea"
-            },
-            // The App cryptex (141-08824-252.dmg) inflates to 16777216 bytes.
-            new long[] {51588L, 8965061L, 2415919104L, 8388608000L},
-            new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
-            50_000_000_000L, 1170f / 2532f, 1170),
     /** Apple Watch Series 9, 41 mm. Its firmware has no OS cryptex: the shared cache is on the System volume. */
     WATCH("Watch7,1", "Apple Watch Series 9", "Apple Watch", "watchOS", "27.2", "24S118", "watch",
             "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
@@ -40,25 +26,6 @@ enum Device {
             new long[] {39628L, 5033164800L},
             new long[] {11_201_016_522L, 0L, 10_000_000L, 10_000_000L, 300_000_000L},
             24_000_000_000L, 352f / 430f, 352),
-    /**
-     * iPad mini (6th generation), Wi-Fi: the phone's chip (A15) and the phone's build of the
-     * system, as iPadOS. Its firmware is laid out as the phone's is, OS cryptex and all.
-     */
-    PAD("iPad14,1", "iPad mini (6th generation)", "iPad", "iPadOS", "27.2.1", "24B156", "pad",
-            "https://updates.cdn-apple.com/2026FallFCS/3817acb0-03ca-45b0-9e74-e37622c5d7a6/"
-                    + "iPad_Fall_2021_27.2.1_24B156_Restore.ipsw",
-            11076975641L,
-            new String[] {
-                    "Firmware/all_flash/DeviceTree.j310ap.im4p",
-                    "141-08824-252.dmg",
-                    "141-09336-234.dmg.aea",
-                    "141-10472-224.dmg.aea"
-            },
-            // The ZIP stores 40094 bytes for the tree. fwprep checks its 40079 bytes after inflation.
-            // The App cryptex is the phone's image, stored in 8965061 bytes here too.
-            new long[] {40094L, 8965061L, 2415919104L, 8053063680L},
-            new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
-            50_000_000_000L, 1488f / 2266f, 1488),
     /** MacBook Air (M1, J313AP). Universal macOS 27.2.1 (26B131) IPSW with OS and App cryptexes. */
     MAC("MacBookAir10,1", "MacBook Air", "Mac", "macOS", "27.2.1", "26B131", "mac",
             "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/"
@@ -148,11 +115,12 @@ enum Device {
     }
 
     /**
-     * Whether the device's system is iOS, a phone's or an iPad's: with SpringBoard, the apps
-     * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
+     * Whether the device's system is iOS/iPadOS. Always false in DoubleApple: iOS and
+     * iPadOS guests were removed; the remaining guests are watchOS, macOS, tvOS and
+     * HomeView. Kept so existing iOS-only host features stay correctly disabled.
      */
     boolean ios() {
-        return this == PHONE || this == PAD;
+        return false;
     }
 
     /** Whether the device runs tvOS, as an Apple TV and a HomeView do. */
@@ -189,18 +157,22 @@ enum Device {
 
     /** Where this device's root, firmware and logs are. */
     File home(Context c) {
-        if (subdirectory == null) return c.getFilesDir();
-        File d = new File(c.getFilesDir(), subdirectory);
+        File d = subdirectory == null ? c.getFilesDir() : new File(c.getFilesDir(), subdirectory);
         d.mkdirs();
         return d;
     }
 
     /**
-     * The devices in the order the guide and Settings list them: the phone, then the others
-     * from the nearest to it to the furthest.
+     * The devices in the order the guide and Settings list them: Mac, Apple Watch,
+     * Apple TV and HomeView. iPhone (iOS) and iPad (iPadOS) are not guests in DoubleApple.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, PAD, MAC, WATCH, TV, HOMEVIEW};
+        return new Device[] {MAC, WATCH, TV, HOMEVIEW};
+    }
+
+    /** The default guest when no choice is recorded (DoubleApple: the Mac). */
+    static Device defaultDevice() {
+        return MAC;
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */
@@ -208,6 +180,7 @@ enum Device {
         File home = subdirectory == null ? c.getFilesDir() : new File(c.getFilesDir(), subdirectory);
         return new File(home, "root/sbin/launchd").exists();
     }
+    // subdirectory is never null for the remaining guests (watch/mac/tv/homeview).
 
     /**
      * The build the installed root says it is (ProductBuildVersion in its SystemVersion.plist),
@@ -258,7 +231,7 @@ enum Device {
         else if (cutout.getBoundingRects().size() == 1) hole.set(cutout.getBoundingRects().get(0));
         android.graphics.Point real = new android.graphics.Point();
         d.getRealSize(real);
-        // Without a --phone-display option iOS has the iPhone 14's screen.
+        // Without a --phone-display option the guest keeps its native panel size.
         int width = display == null ? 1170 : display.width, height = display == null ? 2532 : display.height;
         // Pixel-perfect, a smaller picture has a margin all around it.
         if (width < Math.min(real.x, real.y) && c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE)
@@ -401,13 +374,14 @@ enum Device {
     }
 
     /**
-     * The guide's words are about iOS on an iPhone; for another device they name its system
-     * and it instead (styles kept), and an OTA update where that is what its firmware is.
+     * The guide's words were written about the iPhone guest; for each remaining device they
+     * name its system and it instead (styles kept), and an OTA update where that is what its
+     * firmware is.
      */
     CharSequence words(CharSequence text) {
-        if (this == PHONE || text == null) return text;
+        if (text == null) return text;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
-        String[][] swaps = {{PHONE.name, name}, {PHONE.kind, kind}, {PHONE.system, system}, {"IPSW", ota() ? "OTA" : "IPSW"}};
+        String[][] swaps = {{"iPhone 14", name}, {"iPhone", kind}, {"iOS", system}, {"IPSW", ota() ? "OTA" : "IPSW"}};
         for (String[] swap : swaps)
             for (int at = 0; (at = b.toString().indexOf(swap[0], at)) >= 0; at += swap[1].length())
                 b.replace(at, at + swap[0].length(), swap[1]);
@@ -430,12 +404,12 @@ enum Device {
     }
 
     static Device selected(Context c) {
-        Device d = PHONE;
+        Device d = defaultDevice();
         try {
             String name = new String(Files.readAllBytes(choice(c).toPath()), StandardCharsets.UTF_8).trim();
             for (Device x : values()) if (x.model.equals(name)) d = x;
         } catch (IOException e) {
-            // no choice made: the phone
+            // no choice made: the default guest (Mac in DoubleApple)
         }
         return d;
     }
@@ -443,7 +417,7 @@ enum Device {
     /** Makes the app this device from now on; through Kernel.switchTo, which ends the one that runs. */
     static void select(Context c, Device d) {
         try {
-            if (d == PHONE) Files.deleteIfExists(choice(c).toPath());
+            if (d == defaultDevice()) Files.deleteIfExists(choice(c).toPath());
             else Files.write(choice(c).toPath(), d.model.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             android.util.Log.w("iDroid", "cannot keep the choice of device", e);

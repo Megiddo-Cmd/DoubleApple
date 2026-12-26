@@ -75,25 +75,25 @@ final class GuestFiles {
             registry(c, root);
             return;
         }
-        if (device == Device.PHONE) MicLink.prepare(c, root.getParentFile());
+        if (device.ios()) MicLink.prepare(c, root.getParentFile());  // DoubleApple: mic prepare is iOS-guest only
         copyCached(c, "assets/audio/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
         copyCached(c, "assets/daemons/", new File(root, "usr/libexec"));
         // The HEVC (screen mirroring) and ftvc (mirroring, CarPlay) encoders in H264H7.videoencoder.
         // The cache patch mirroring needs is the phone's (tools/fwprep/cache.go).
-        int videoEncoders = device == Device.PHONE
-                ? copyCached(c, "assets/airplay/", new File(root, "System/Library/VideoEncoders")) : 0;
+        int videoEncoders = device.ios()
+                ? copyCached(c, "assets/airplay/", new File(root, "System/Library/VideoEncoders")) : 0;  // DoubleApple: phone encoder cache patch
         if (CarPlay.enabled(c) && videoEncoders == 0) {
             Log.w(TAG, "CarPlay disabled for this boot: the display encoder could not be installed");
             CarPlay.stop();
         }
-        if (device == Device.PHONE) cellular(c, root);
+        if (device.ios()) cellular(c, root);  // DoubleApple: cellular is iOS-guest only
         copyCached(c, "assets/gamepad/", new File(root, "System/Library/HIDPlugins/ServiceFilters"));
         appCryptex(c, root, device);
         // With the launch daemons of the bootstrap's packages where that setting is on: a
         // boot without it (off, or a safe boot) runs none of them.
         boolean jobsReady = daemonJobs(c, root, enableSileo && SileoBootstrap.isInstalled(root),
-                device == Device.PHONE ? (islandFill ? "yes" : "no") : null,
-                device == Device.PHONE ? (lockScreen ? "yes" : "no") : null);
+                device.ios() ? (islandFill ? "yes" : "no") : null,  // DoubleApple
+                device.ios() ? (lockScreen ? "yes" : "no") : null);  // DoubleApple
         if (!jobsReady && CarPlay.enabled(c)) {
             Log.w(TAG, "CarPlay disabled for this boot: the guest services could not be prepared");
             CarPlay.stop();
@@ -490,7 +490,7 @@ final class GuestFiles {
                     java.util.Arrays.asList(fwprep.getPath(), "job", "-root", root.getPath()));
             if (packages) command.add("-packages");
             if (CarPlay.enabled(c)) command.add("-carplay");
-            if (Device.current(c) == Device.PHONE && Device.WATCH.installed(c))
+            if (Device.current(c).ios() && Device.WATCH.installed(c))  // DoubleApple: watch companion needs the iOS guest
                 command.add("-watch-companion");
             if (islandFill != null) {
                 command.add("-island-fill");
@@ -561,8 +561,8 @@ final class GuestFiles {
     }
 
     static boolean stopwatch(Context c, Device device, File root) {
-        if (device != Device.PHONE && device != Device.WATCH) return false;
-        String prefix = device == Device.PHONE ? "native-clock-phone/" : "native-clock-watch/";
+        if (device != Device.WATCH) return false;  // DoubleApple: was PHONE||WATCH; phone clock removed
+        String prefix = "native-clock-watch/";  // DoubleApple: phone clock assets removed
         try (java.io.InputStream ignored = c.getAssets().open(prefix + "idroid-stopwatch.dylib")) {
             return copyCached(c, "assets/" + prefix, new File(root, "usr/libexec")) > 0;
         } catch (IOException missing) {

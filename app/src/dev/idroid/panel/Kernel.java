@@ -117,7 +117,7 @@ final class Kernel {
 
     static synchronized State safeBoot(Context c) throws IOException {
         if (shuttingDown) return State.FAILED;
-        if (Device.current(c) != Device.PHONE || !hasFirmware(c) || Setup.needed(c))
+        if (!hasFirmware(c) || Setup.needed(c))  // DoubleApple: was phone-only (iOS guest removed)
             throw new IOException(c.getString(R.string.safe_setup));
         if (DownloadService.running())
             throw new IOException(c.getString(R.string.settings_device_busy));
@@ -129,7 +129,7 @@ final class Kernel {
             Gpu.Probe probe = Gpu.probe(c);
             if (probe.cpuRendering())
                 throw new IOException(c.getString(!Gpu.supportsHost() ? R.string.gpu_required_android
-                        : probe == Gpu.Probe.REFUSED ? R.string.gpu_required : probe.message(Device.PHONE, false)));
+                        : probe == Gpu.Probe.REFUSED ? R.string.gpu_required : probe.message(Device.current(c), false)));
         }
         offline(c);
         return boot(c, true);
@@ -137,7 +137,7 @@ final class Kernel {
 
     private static State boot(Context c, boolean safe) {
         if (!hasFirmware(c)) return State.NO_FIRMWARE;
-        if (Device.current(c) == Device.PHONE) GuestAirDrop.start(c);
+        if (Device.current(c).ios()) GuestAirDrop.start(c);  // DoubleApple: iOS-guest only
         if (process != null && process.isAlive()) {
             if (Device.current(c).wifiBridge()) WifiLink.start(c);
             return State.RUNNING;
@@ -149,8 +149,8 @@ final class Kernel {
         if (runsWithoutHandle(c)) {
             Device current = Device.current(c);
             if (current == Device.MAC) activeMacPanelSpec = savedMacPanelSpec(c);
-            if ((current == Device.PHONE || current == Device.MAC) && video == null)
-                video = VideoDecoderLink.reattach(home(c), current == Device.MAC);
+            if (current == Device.MAC && video == null)
+                video = VideoDecoderLink.reattach(home(c), true);  // DoubleApple: was PHONE||MAC
             // A recreated :watch process finds its guest still running: the clock relay
             // starts again only in a process that boots or reattaches, so restore it here
             // with the alarm choice that guest booted with.
@@ -172,7 +172,7 @@ final class Kernel {
         // Before the options below are taken out: any kernel option makes this a custom boot.
         boolean customArgs = !extra.isEmpty();
         BootStats.CarPlayMode carPlay = BootStats.takeCarPlay(extra);
-        if (device != Device.PHONE) extra = BootStats.withoutPhonePackageFlags(extra);
+        if (!device.ios()) extra = BootStats.withoutPhonePackageFlags(extra);  // DoubleApple: phone package flags are iOS-guest only
         java.util.List<String> decoders = takeDecoderOptions(extra, device == Device.MAC);
         String customSerial = serial(c);
         String bootSerial = resolveBootSerial(defaultSerial(c), customSerial, extra);
@@ -182,8 +182,8 @@ final class Kernel {
         new InstallJobs(home).discardPreviews();
         String panelSocket = PanelLink.socketPath(c).getPath();
         java.util.List<String> program = safe ? java.util.Collections.emptyList() : lines(new File(home, "ikernel.run"));
-        if (device == Device.PHONE && program.isEmpty() && panelEnabled(extra, panelSocket))
-            boot.watchPhone(Setup.firstBoot(c));
+        if (device.ios() && program.isEmpty() && panelEnabled(extra, panelSocket))
+            boot.watchPhone(Setup.firstBoot(c));  // DoubleApple: iOS guest removed
         String ikernel = c.getApplicationInfo().nativeLibraryDir + "/libikernel.so";
         java.util.List<String> cmd = new java.util.ArrayList<>();
         cmd.add(ikernel);
@@ -203,7 +203,7 @@ final class Kernel {
         cmd.add("--torch-socket");
         cmd.add(TorchLink.socketPath(c).getPath());
         // Let iOS own its Bluetooth switch even before Android grants radio access.
-        boolean bluetooth = device == Device.PHONE && !safe && BluetoothLink.supported(c);
+        boolean bluetooth = device.ios() && !safe && BluetoothLink.supported(c);  // DoubleApple: phone Bluetooth is iOS-guest only
         boolean regularPhone = bluetooth && android.os.Build.VERSION.SDK_INT >= 36 && program.isEmpty();
         CarPlay.configure(c, regularPhone && carPlay == BootStats.CarPlayMode.DISPLAY);
         if (bluetooth) {
@@ -220,12 +220,12 @@ final class Kernel {
         // Read once so a change during startup takes effect on the next boot.
         File root = new File(home, "root");
         android.content.SharedPreferences panelPrefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
-        boolean camera = device != Device.PHONE || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
-        boolean sileoSetting = !safe && device == Device.PHONE
+        boolean camera = !device.ios() || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);  // DoubleApple
+        boolean sileoSetting = !safe && device.ios()  // DoubleApple: Sileo is iOS-guest only
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
-        if (device == Device.PHONE) {
+        if (device.ios()) {  // DoubleApple: iPhone display setup; no iOS guest remains
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
             int points = prefs.getInt(PhoneDisplay.WIDTH, 390);
@@ -245,17 +245,17 @@ final class Kernel {
             macPanelSpec = effectiveMacPanelSpec(c, extra);
             saveMacPanelSpec(c, macPanelSpec);
         }
-        String islandOverride = device == Device.PHONE ? BootStats.dynamicIslandOverride(extra) : null;
-        String islandMode = device == Device.PHONE
+        String islandOverride = device.ios() ? BootStats.dynamicIslandOverride(extra) : null;  // DoubleApple
+        String islandMode = device.ios()
                 ? BootStats.resolveDynamicIslandMode(panelPrefs.getString(DYNAMIC_ISLAND, "off"), extra)
-                : "off";
+                : "off";  // DoubleApple
         boolean islandFill = "always".equals(islandMode);
         // Guest file staging, fwprep helpers, and locale sync touch different paths from gpu-host
         // startup; overlap them on a worker thread and join before reading camera/Sileo state.
         Runnable guestPrep = () -> {
             // A safe boot leaves the Lock Screen off, so recovery is never behind a
             // passcode the user may not be able to type.
-            boolean lockScreen = device == Device.PHONE && !safe
+            boolean lockScreen = device.ios() && !safe  // DoubleApple: iOS Lock Screen is iOS-guest only
                     && panelPrefs.getBoolean(LockScreen.LOCK_PREF, false);
             GuestFiles.install(c, root, camera, sileoSetting, islandFill, lockScreen);
             syncAppliedSerial(home, bootSerial);
@@ -301,7 +301,7 @@ final class Kernel {
             return State.FAILED;
         }
         cmd.addAll(gpu);
-        if (device == Device.PHONE) {
+        if (device.ios()) {  // DoubleApple: iPhone CPU-picture setup; no iOS guest remains
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the
             // wallpapers the same). Use the resolved scale, including Battery Saver and
             // command-line overrides. A pre-upgrade installation may have an untracked cache
@@ -366,9 +366,8 @@ final class Kernel {
         // the user opens the watch, so check its installation at phone boot.
         File clockBoot = new File(home, CLOCK_BOOT);
         if (!safe && program.isEmpty() && !customArgs
-                && ((device == Device.PHONE && Device.WATCH.installed(c))
-                    || (device == Device.WATCH && WatchActivity.companion))
-                && "24B156".equals(Device.PHONE.installedBuild(c))
+                && (device == Device.WATCH && WatchActivity.companion)  // DoubleApple: phone companion removed (no iOS guest)
+                && "24B156".equals(Device.defaultDevice().installedBuild(c))
                 && "24S118".equals(Device.WATCH.installedBuild(c))
                 && GuestFiles.stopwatch(c, device, root)) {
             boolean alarms = WatchSettings.flag(c, NativeAlarms.ENABLED, false);
@@ -379,7 +378,7 @@ final class Kernel {
                 cmd.add("IDROID_SYNC_ALARMS=1");
             }
             cmd.add("--only");
-            cmd.add(device == Device.PHONE ? "MobileTimer" : "NanoStopwatch,NanoTimer" + (alarms ? ",NanoAlarm" : ""));
+            cmd.add("NanoStopwatch,NanoTimer" + (alarms ? ",NanoAlarm" : ""));  // DoubleApple: was MobileTimer on the phone
             cmd.add("--guest-env");
             cmd.add("DYLD_INSERT_LIBRARIES=/usr/libexec/idroid-stopwatch.dylib");
         } else {
@@ -393,15 +392,15 @@ final class Kernel {
         File ended = new File(home, "ikernel.reboot");
         ended.delete();  // what an earlier system said as it ended
         final int thisBoot = generation;
-        if (device == Device.PHONE || device == Device.MAC) {
-            video = VideoDecoderLink.forBoot(home, decoders, device == Device.MAC);
+        if (device == Device.MAC) {  // DoubleApple: was PHONE||MAC; phone video path removed with the iOS guest
+            video = VideoDecoderLink.forBoot(home, decoders, true);
             if (video != null) cmd.addAll(beforeExtra, decoders);
         }
         try {
             LogShare.beforeBoot(home);
             Pin.wrap(cmd);  // S20: keep ikernel and its guests off the M5 cores (#1961)
             ProcessBuilder builder = new ProcessBuilder(cmd);
-            String hole = device == Device.PHONE && (display != null || !PhoneDisplay.panel(extra))
+            String hole = device.ios() && (display != null || !PhoneDisplay.panel(extra))  // DoubleApple: iPhone camera hole
                     ? Device.cameraHole(c, display) : null;
             if (hole != null) builder.environment().put("IDROID_CAMERA_HOLE", hole);
             process = builder
@@ -409,7 +408,7 @@ final class Kernel {
                     .redirectErrorStream(true)
                     .redirectOutput(new File(home, "ikernel.log"))
                     .start();
-            if (device == Device.PHONE && !safe && program.isEmpty() && !customArgs
+            if (device.ios() && !safe && program.isEmpty() && !customArgs  // DoubleApple: watch float needs the phone companion
                     && panelPrefs.getBoolean(WatchActivity.AUTO_FLOAT, false) && Device.WATCH.installed(c))
                 floatWatchBoot = thisBoot;
             if (enableIap) carPlayBluetoothBoot = thisBoot;
@@ -621,8 +620,8 @@ final class Kernel {
     }
 
     static synchronized void offline(Context c) throws IOException {
-        switchTo(c, Device.PHONE);
-        if (panelAnswers(c)) throw new IOException("iOS is still running");
+        switchTo(c, Device.current(c));  // DoubleApple: was PHONE (iOS guest removed)
+        if (panelAnswers(c)) throw new IOException("guest is still running");
         for (int i = 0; i < 30; ++i) {
             File[] all = new File("/proc").listFiles();
             if (all == null) throw new IOException("Cannot check iOS processes");
@@ -664,7 +663,7 @@ final class Kernel {
         if (d == Device.current(c)) {
             WifiLink.stop();
             switchLocked(c, d);
-        } else if (d == Device.WATCH && Device.current(c) == Device.PHONE) {
+        } else if (d == Device.WATCH && Device.current(c).ios()) {  // DoubleApple: watch companion needs the iOS guest
             WatchActivity.retire(c);
             killAll(false, true);
         }
@@ -680,7 +679,7 @@ final class Kernel {
             if (!f.renameTo(to)) {
                 Log.w(TAG, "cannot move " + f + " aside");
                 moved = false;
-            } else if ((d == Device.PHONE || d == Device.WATCH) && name.equals("root")) {
+            } else if (d == Device.WATCH && name.equals("root")) {  // DoubleApple: was PHONE||WATCH
                 c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit()
                         .remove(WatchActivity.AUTO_FLOAT).remove(NativeAlarms.ENABLED).apply();
             } else if (d == Device.MAC && name.equals("root")) {
@@ -712,16 +711,15 @@ final class Kernel {
 
     /** Finish a requested restart even if its activity goes away while the guest stops. */
     static synchronized void restartPhone(Context c) {
-        if (Device.current(c) != Device.PHONE || !hasFirmware(c)) return;
-        switchTo(c, Device.PHONE);
+        if (!hasFirmware(c)) return;  // DoubleApple: was phone-only; now restarts the current guest
+        switchTo(c, Device.current(c));
         boot(c);
     }
 
     /** Accept a delayed package reboot only while its original guest boot still owns it. */
     static synchronized boolean restartPhoneIfCurrent(Context c, int expectedGeneration) {
         synchronized (bootLock) {
-            if (generation != expectedGeneration || Device.current(c) != Device.PHONE
-                    || !hasFirmware(c)) return false;
+            if (generation != expectedGeneration || !hasFirmware(c)) return false;  // DoubleApple: was phone-only
             ++generation;  // claim the request before an end watcher can advance this boot
         }
         restartPhone(c);
@@ -731,7 +729,7 @@ final class Kernel {
     /** Recheck the confirmed boot under the switch lock. The Home signal can beat its observer. */
     static synchronized boolean restartWaitingPhone(Context c, BootStats expected) {
         if (expected == null || expected != stats || process == null || process != expected.child
-                || Device.current(c) != Device.PHONE || !hasFirmware(c)) return false;
+                || !hasFirmware(c)) return false;  // DoubleApple: was phone-only
         String report = BootDiagnostics.summary(c, expected);
         if (expected.waiting(android.os.SystemClock.elapsedRealtime()) == null || HomeReady.isSince(c, 0))
             return false;
@@ -1183,7 +1181,6 @@ final class Kernel {
         Device d = Device.current(c);
         if (d == Device.HOMEVIEW) return "H0MEV1EWJ490";
         if (d == Device.TV) return "F2LXJ0NNJ255";
-        if (d == Device.PAD) return DEFAULT_PAD_SERIAL;
         if (d == Device.MAC) return DEFAULT_MAC_SERIAL;
         return DEFAULT_SERIAL;
     }
@@ -1333,7 +1330,7 @@ final class Kernel {
     }
 
     static boolean companionRunning(Context c) {
-        return Device.current(c) == Device.PHONE && Device.WATCH.installed(c)
+        return Device.current(c).ios() && Device.WATCH.installed(c)  // DoubleApple: companion needs the iOS guest
                 && panelAnswers(new File(Device.WATCH.home(c), "panel.sock"));
     }
 

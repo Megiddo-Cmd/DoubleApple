@@ -250,7 +250,7 @@ public final class IosFiles extends DocumentsProvider {
                 name = text.getString(R.string.files_mac_downloads);
             } else {
                 Device d = iosDevice(root);
-                name = (d != null ? d : Device.PHONE).words(text.getString(
+                name = (d != null ? d : Device.defaultDevice()).words(text.getString(  // DoubleApple: was PHONE
                         root.endsWith("." + FILES) ? R.string.files_root_files : R.string.files_root_mobile)).toString();
             }
         }

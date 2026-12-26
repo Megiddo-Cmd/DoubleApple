@@ -70,7 +70,7 @@ final class LocationLink {
     }
 
     private static boolean carPlayNavigationActive(Context c) {
-        return Device.current(c) == Device.PHONE && CarPlay.route() != null;
+        return Device.current(c).ios() && CarPlay.route() != null;  // DoubleApple: CarPlay is iOS-guest only
     }
 
     /**

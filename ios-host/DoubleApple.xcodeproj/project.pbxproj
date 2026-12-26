@@ -1,0 +1,221 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+classes = {};
+objectVersion = 56;
+objects = {
+
+/* Begin PBXBuildFile section */
+49E3996849734F1DB3365B65 /* DoubleAppleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49E3996849734F1DB3365B65 /* DoubleAppleApp.swift */; };
+46E44784C7414DE8893DA721 /* Guest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E44784C7414DE8893DA721 /* Guest.swift */; };
+D0B543FEFE084335A3F9D67A /* GuestPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B543FEFE084335A3F9D67A /* GuestPickerView.swift */; };
+47DA65E0EBA8490BB5249633 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 47DA65E0EBA8490BB5249633 /* Info.plist */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+7A86C2F4BDB344939E475DA8 /* DoubleApple.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DoubleApple.app; sourceTree = BUILT_PRODUCTS_DIR; };
+49E3996849734F1DB3365B65 /* DoubleAppleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleAppleApp.swift; sourceTree = "<group>"; };
+46E44784C7414DE8893DA721 /* Guest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Guest.swift; sourceTree = "<group>"; };
+D0B543FEFE084335A3F9D67A /* GuestPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestPickerView.swift; sourceTree = "<group>"; };
+47DA65E0EBA8490BB5249633 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+ADD3F00F69E94B10B1671D53 /* Frameworks */ = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+B39EB94111BB4D08AD02B987 = {
+isa = PBXGroup;
+children = (
+D39F2F50D5494B7D825E48A4 /* DoubleApple */,
+844D2275EE794EA2BA0899BB /* Products */,
+);
+sourceTree = "<group>";
+};
+844D2275EE794EA2BA0899BB /* Products */ = {
+isa = PBXGroup;
+children = (
+7A86C2F4BDB344939E475DA8 /* DoubleApple.app */,
+);
+name = Products;
+sourceTree = "<group>";
+};
+D39F2F50D5494B7D825E48A4 /* DoubleApple */ = {
+isa = PBXGroup;
+children = (
+49E3996849734F1DB3365B65 /* DoubleAppleApp.swift */,
+46E44784C7414DE8893DA721 /* Guest.swift */,
+D0B543FEFE084335A3F9D67A /* GuestPickerView.swift */,
+47DA65E0EBA8490BB5249633 /* Info.plist */,
+);
+path = DoubleApple;
+sourceTree = "<group>";
+};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+6EBB6F5AEE9546E88BC21976 /* DoubleApple */ = {
+isa = PBXNativeTarget;
+buildConfigurationList = 6EBB6F5AEE9546E88BC21976 /* Build configuration list for PBXNativeTarget "DoubleApple" */;
+buildPhases = (
+E4CC07C15742426B92CE3378 /* Sources */,
+ADD3F00F69E94B10B1671D53 /* Frameworks */,
+94ACE6D6DA8C45B5B570A201 /* Resources */,
+);
+buildRules = (
+);
+dependencies = (
+);
+name = DoubleApple;
+productName = DoubleApple;
+productReference = 7A86C2F4BDB344939E475DA8 /* DoubleApple.app */;
+productType = "com.apple.product-type.application";
+};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+D2B117C9E2A6481C86C274E7 /* Project object */ = {
+isa = PBXProject;
+attributes = {
+BuildIndependentTargetsInParallel = 1;
+LastSwiftUpdateCheck = 1500;
+LastUpgradeCheck = 1500;
+TargetAttributes = {
+6EBB6F5AEE9546E88BC21976 = {
+CreatedOnToolsVersion = 15.0;
+};
+};
+};
+buildConfigurationList = D2B117C9E2A6481C86C274E7 /* Build configuration list for PBXProject "DoubleApple" */;
+compatibilityVersion = "Xcode 14.0";
+developmentRegion = en;
+hasScannedForEncodings = 0;
+knownRegions = (
+en,
+Base,
+);
+mainGroup = B39EB94111BB4D08AD02B987;
+productRefGroup = 844D2275EE794EA2BA0899BB /* Products */;
+projectDirPath = "";
+projectRoot = "";
+targets = (
+6EBB6F5AEE9546E88BC21976 /* DoubleApple */,
+);
+};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+94ACE6D6DA8C45B5B570A201 /* Resources */ = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+47DA65E0EBA8490BB5249633 /* Info.plist in Resources */,
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+E4CC07C15742426B92CE3378 /* Sources */ = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+49E3996849734F1DB3365B65 /* DoubleAppleApp.swift in Sources */,
+46E44784C7414DE8893DA721 /* Guest.swift in Sources */,
+D0B543FEFE084335A3F9D67A /* GuestPickerView.swift in Sources */,
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+713C519D85FA4A57897EACF2 /* Debug */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+};
+name = Debug;
+};
+C917F6F7CA7B486F9CF04DDB /* Release */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+};
+name = Release;
+};
+F5E197C3728347AF9F5481A6 /* Debug */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+GENERATE_INFOPLIST_FILE = NO;
+INFOPLIST_FILE = DoubleApple/Info.plist;
+IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+);
+MARKETING_VERSION = 0.1.0;
+PRODUCT_BUNDLE_IDENTIFIER = dev.doubleapple.app;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+};
+name = Debug;
+};
+CD2934B14B9D48CFB6158BC3 /* Release */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+GENERATE_INFOPLIST_FILE = NO;
+INFOPLIST_FILE = DoubleApple/Info.plist;
+IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+);
+MARKETING_VERSION = 0.1.0;
+PRODUCT_BUNDLE_IDENTIFIER = dev.doubleapple.app;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+};
+name = Release;
+};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+D2B117C9E2A6481C86C274E7 /* Build configuration list for PBXProject "DoubleApple" */ = {
+isa = XCConfigurationList;
+buildConfigurations = (
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+6EBB6F5AEE9546E88BC21976 /* Build configuration list for PBXNativeTarget "DoubleApple" */ = {
+isa = XCConfigurationList;
+buildConfigurations = (
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+/* End XCConfigurationList section */
+};
+rootObject = D2B117C9E2A6481C86C274E7 /* Project object */;
+}
