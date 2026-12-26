@@ -59,10 +59,12 @@ build_one() {
   else
     sdk="$SDK_DEV"
   fi
-  # -isysroot in CC: Go's cgo driver passes CC through, and the iOS SDK headers
-  # (stdlib.h, pthread.h) are only found under the SDK sysroot.
+  # -isysroot and -arch in CC: Go's cgo driver passes CC through, and the iOS
+  # SDK headers (stdlib.h, pthread.h) are only found under the SDK sysroot;
+  # without -arch the host clang assembles for x86_64 (Intel runner) and the
+  # arm64 runtime/cgo assembly fails.
   (cd "$work/fwprep" && CGO_ENABLED=1 GOOS=ios GOARCH="$goarch" \
-    CC="$CC_BIN -isysroot $sdk" CGO_CFLAGS="-isysroot $sdk" \
+    CC="$CC_BIN -arch $goarch -isysroot $sdk" CGO_CFLAGS="-arch $goarch -isysroot $sdk" \
     ./with-apfs.sh build -trimpath -buildmode=c-archive -o "$OLDPWD/$out/libfwprep.a" .)
 }
 
