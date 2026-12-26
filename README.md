@@ -39,10 +39,10 @@ iOS and iPadOS are **not** guests in DoubleApple — this app runs on them. The 
 | **tvOS 27.3** (24K312) ([guide](docs/tvos.md)) | Apple TV 4K | Experimental | 5 GB | 26 GB |
 | **HomeView Software 27.3** (24V669) ([guide](docs/homeview.md)) | Apple HomeView | Experimental | 7.4 GB | 29 GB |
 
-Choose one on the welcome screen, and add others later in Settings. The app downloads and
-prepares each of them on the device. They are installed side by side, each with its own apps
-and data, and one runs at a time. In the experimental ones, some system services and apps do
-not work yet.
+The table above is the **target** guest catalogue for the iOS host. In the current skeleton
+the picker in `ios-host/` only lists these guests — downloading firmware and booting a guest
+on iOS is not implemented yet (see the [port plan](docs/ios-host-port.md)). Once the port lands,
+guests will be installed side by side, each with its own apps and data, one running at a time.
 
 ## How it works
 
@@ -77,18 +77,18 @@ For technical details, see [docs/architecture.md](docs/architecture.md),
 1. Open `ios-host/DoubleApple.xcodeproj` in Xcode and build the **DoubleApple** scheme
    (iOS 17+, Swift 5), or run `scripts/build-ios-host.sh` on a Mac. CI builds it unsigned on
    every push that touches `ios-host/` (the *iOS Host* workflow).
-2. Pick a guest on the welcome screen and follow the first-run setup guide:
-   check the device, download the firmware (~5–14 GB, resumable) from Apple's servers, then
-   prepare it on the device (about two minutes).
-3. **Boot.** The first boot of a fresh guest takes a few minutes at the Apple logo, like
-   setting up a newly restored device. macOS starts at its login window instead: sign in as
-   `darwin` with the password `darwin`.
+2. The welcome screen lists the target guests, but the boot button is currently disabled:
+   the skeleton does not download firmware or boot a guest yet. The planned flow once the
+   kernel trap port is done is: pick a guest, download the firmware (~5–14 GB, resumable)
+   from Apple's servers, prepare it on the device, then boot it (first boot takes a few
+   minutes at the Apple logo; macOS would start at its login window). Track progress in
+   [docs/ios-host-port.md](docs/ios-host-port.md).
 
 ## Repository layout
 
 | Path | Role |
 | --- | --- |
-| `ios-host/` | The iOS/iPadOS host app (SwiftUI): guest picker, boot, display/touch/audio bridges |
+| `ios-host/` | The iOS/iPadOS host app (SwiftUI) — currently a skeleton: guest catalogue and picker UI; boot and display/touch/audio bridges are planned (see the port plan) |
 | `kernel/` | `ikernel` (C++20): traps, BSD, Mach/IPC/MIG, VM, IOKit, IOSurface, host links |
 | `tools/fwprep/` | Firmware preparation (Go): unpacks the IPSW, prepares the dyld shared cache, builds the IOKit registry |
 | `gpu/` | Hardware rendering: `gpu-host`, Metal bundle compat stubs, device records |
