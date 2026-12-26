@@ -33,16 +33,20 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
       - name: Xcode
         run: |
-          DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
-          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$DEVELOPER_DIR" xcrun --sdk iphoneos --show-sdk-version
+          # Upstream CI pins Xcode 27.2 on its xcode-27 runners; on GitHub-hosted
+          # macos-latest use that Xcode when present, else the image default.
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Build iOS host (simulator, unsigned)
         run: scripts/build-ios-host.sh simulator
