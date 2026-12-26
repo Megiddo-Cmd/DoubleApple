@@ -38,15 +38,43 @@ Remaining guests (unchanged firmware pins):
 | Apple TV 4K | `AppleTV14,1` | tvOS 27.3 (24K312) | 26 GB |
 | Apple HomeView | `HomeAccessory17,1` | HomeView Software 27.3 (24V669) | 29 GB |
 
-### New iOS host skeleton: `ios-host/`
+### iOS host: `ios-host/`
 
-A SwiftUI app (`DoubleApple.xcodeproj`, bundle `dev.doubleapple.app`, iOS 17+) with:
+A SwiftUI app (`DoubleApple.xcodeproj`, bundle `dev.doubleapple.app`, iOS 17+) with
+the full install-and-boot flow wired:
 
 - `DoubleAppleApp.swift` — app entry point.
 - `Guest.swift` — the four guests, mirroring `Device.java` after the removal
-  (model, system, version/build, subdirectory, storage, `isInstalled` check).
-- `GuestPickerView.swift` — pick a guest; shows installed state. The boot button is
-  disabled until the host bridge lands (see below).
+  (model, system, version/build, subdirectory, storage, firmware URL, download
+  members and sizes, install weights, panel width, installed/downloaded checks).
+- `GuestPickerView.swift` — pick a guest; shows installed state; opens setup.
+- `SetupView.swift` — the first-run flow per guest: device check, firmware
+  download, on-device preparation, boot, and the guest display (`PanelView`:
+  latest panel frame as an image, touch sent back to the guest).
+- `FirmwareDownloader.swift` — downloads the guest's firmware members from
+  Apple's servers member by member with HTTP range requests in 32 MiB chunks,
+  resuming from a `.part.chunks` sidecar after an interruption, exactly like
+  the Android panel's `FirmwareDownload`. A member is accepted whole only
+  when its recorded chunks cover its pinned size.
+- `FirmwareInstaller.swift` — runs fwprep in-process (linked Go c-archive,
+  `scripts/build-fwprep-ios.sh`) through `DoubleAppleFwprepInstall`
+  (`tools/fwprep/ios_export.go`, bridged by `FwprepBridge.c`), parsing the
+  same `step`/`progress`/`error` stdout protocol the Android panel parses.
+  The install builds `root.new/`; on `step done` + exit 0 the old `root/` is
+  replaced and the staging renamed into place. A failed or stopped install
+  deletes its staging, so a retry starts clean.
+- `BootController.swift` — boots ikernel linked in as a static library
+  (`scripts/build-ikernel-ios.sh`, entered through `IkernelBridge.c`) with the
+  Android panel's core arguments (`--root`, `--panel-socket`, `--audio-socket`,
+  `--battery-socket`, `--torch-socket`, `/sbin/launchd`), on a background
+  thread. There is no in-process stop yet (see Status).
+- `PanelClient.swift` — client of ikernel's panel socket (`kernel/hostlink.h`):
+  frames become images for the SwiftUI panel; touches go back as panel
+  messages.
+
+Builds: `scripts/build-ios-host.sh` builds `libfwprep.a` and `libikernel.a`
+first, then the app unsigned. The *iOS Host* workflow does the same on the
+macOS 26 Tahoe Intel runner (`macos-26-intel`).
 
 ## The hard part: running `ikernel` on an iOS host
 
@@ -59,29 +87,38 @@ The Android host works because of three platform facts that do **not** hold on i
    on a background thread, forking guest processes in-process. Guest processes are
    `fork`ed children of the app — possible on iOS only within the app sandbox and only
    because they never exec; each guest is a fork of the already-mapped kernel image.
+   *(The linking and entry point are done: `scripts/build-ikernel-ios.sh` +
+   `IkernelBridge.c` + `BootController`.)*
 2. **Trapping syscalls.** On Android, `ikernel` installs a `seccomp` filter so guest
-   `svc #0x80` traps are intercepted. iOS has no seccomp for apps. The trap path must be
-   rebuilt on Darwin primitives: `ptrace` is restricted, so the realistic options are
-   (a) run the trap in the forked child with `EXC_BAD_ACCESS`/signal handlers and
+   `svc #0x80` traps are intercepted (`kernel/signals.cpp: install_seccomp`, filtering
+   on the guest PC range `[kGuestLo, kGuestHi)`). iOS has no seccomp for apps. The trap
+   path must be rebuilt on Darwin primitives: `ptrace` is restricted, so the realistic
+   options are (a) run the trap in the forked child with `EXC_BAD_ACCESS`/signal handlers and
    rewritten syscall stubs in the guest rootfs, or (b) use the same `svc` interception
    via `mach_exc` exception ports on the child tasks. This is the largest unknown and
    needs a spike on a real device before committing to either.
+   *(Still open — this is the go/no-go. Note the kernel already has a userspace
+   fast-svc path (`kernel/entry.S`: rewritten `svc` sites jump straight to
+   `idroid_fast_svc_entry` with no seccomp round-trip), so the Darwin port mainly
+   needs to replace the remaining seccomp-trapped sites.)*
 3. **Graphics.** Android translates Metal→Vulkan on the phone GPU. On an iOS host the
    GPU *is* a Metal GPU: the guest's Metal calls can be forwarded to the host's Metal
    directly (the `gpu/` Metal bundle stubs already speak Metal), and the panel becomes
    a `CAMetalLayer`/`MTKView` instead of a Vulkan surface. This part gets easier, not harder.
+   *(The panel-socket display path is wired in `PanelClient`/`PanelView`; Metal
+   forwarding remains.)*
 
 Other host pieces and their iOS equivalents:
 
 | Android host piece | iOS host equivalent |
 | --- | --- |
-| `ProcessBuilder` + `libikernel.so` | linked kernel library, `fork` per guest process |
+| `ProcessBuilder` + `libikernel.so` | linked kernel library, `fork` per guest process *(done: `BootController`)* |
 | `seccomp` syscall trap | exception-port / signal trap (spike required) |
-| PanelView (SurfaceView) + touch | `MTKView` + `UITouch`/`GCController` |
+| PanelView (SurfaceView) + touch | panel-socket frames + touch (`PanelClient`, `PanelView`) *(done, CPU path)* |
 | AudioTrack / Camera2 / SensorManager | AVAudioEngine / AVFoundation / CoreMotion |
-| `files/watch|mac|tv|homeview/` | `Documents/<guest>/` in the app sandbox |
-| fwprep as `libfwprep.so` | fwprep as a linked Go library (cgo) or a bundled helper run at build time on the Mac; on-device prep needs the in-app Go build |
-| Downloads from `updates.cdn-apple.com` | `URLSession` background downloads |
+| `files/watch|mac|tv|homeview/` | `Documents/<guest>/` in the app sandbox *(done)* |
+| fwprep as `libfwprep.so` | fwprep as a linked Go library (cgo) *(done: `FirmwareInstaller`)* |
+| Downloads from `updates.cdn-apple.com` | `URLSession` range downloads *(done: `FirmwareDownloader`)* |
 | Shared Android folder / SAF | file importer / security-scoped bookmarks |
 | BackgroundService | `BGTaskScheduler` (limited; guests effectively run while foregrounded) |
 
@@ -91,17 +128,21 @@ Other host pieces and their iOS equivalents:
    make it issue a trapped `svc`, and prove the parent kernel can answer it and resume
    the child. Everything else is engineering; this is the go/no-go question.
 2. Link `ikernel` as a static library; boot the smallest guest (watchOS, smallest
-   firmware) to a serial log with no display.
-3. Add the `MTKView` panel + touch for that guest.
-4. Wire fwprep on-device (Go cgo library) and the firmware download flow.
+   firmware) to a serial log with no display. *(Linking done; boot waits on 1.)*
+3. Add the `MTKView` panel + touch for that guest. *(Panel-socket path done.)*
+4. Wire fwprep on-device (Go cgo library) and the firmware download flow. *(Done.)*
 5. Repeat for tvOS/HomeView, then macOS (largest firmware, most daemons).
 
 ## Status
 
 - [x] iOS/iPadOS guests removed from the Android panel (`Device.java` + all callers).
 - [x] iOS host app skeleton (`ios-host/`): guest catalogue + picker UI.
-- [ ] Kernel library + trap spike (go/no-go).
-- [ ] On-device fwprep, display/touch/audio bridges.
+- [x] Firmware download on iOS (`FirmwareDownloader`: resumable range downloads).
+- [x] On-device fwprep (`FirmwareInstaller` + Go c-archive build).
+- [x] Boot wiring (`BootController` + ikernel static-library build + panel client).
+- [ ] Kernel library + trap spike (go/no-go). *The library build and entry point are
+  wired; the Darwin trap replacing seccomp is the remaining kernel work.*
+- [ ] In-process guest stop, audio/camera/sensor bridges, Metal forwarding.
 
 The Android panel (`app/`) is kept building-capable as the reference host and for the
 guest-side work; it is no longer the product. A full `javac` check needs Android SDK

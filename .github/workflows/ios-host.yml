@@ -3,6 +3,12 @@
 # it runs watchOS, macOS, tvOS and HomeView guests (docs/ios-host-port.md). The build is
 # unsigned (no signing identity in CI); a signed device build needs a development team
 # and is left to a maintainer's Mac.
+#
+# The app links two libraries built before xcodebuild: libfwprep.a (tools/fwprep as a
+# Go c-archive, scripts/build-fwprep-ios.sh) and libikernel.a (kernel/ as a static
+# library, scripts/build-ikernel-ios.sh). The kernel's Darwin trap port is the
+# remaining kernel work; until it lands the ikernel archive may not build, and this
+# workflow reports that honestly instead of hiding it.
 name: iOS Host
 
 on:
@@ -10,13 +16,21 @@ on:
     branches: [main]
     paths:
       - 'ios-host/**'
+      - 'kernel/**'
+      - 'tools/fwprep/**'
       - 'scripts/build-ios-host.sh'
+      - 'scripts/build-fwprep-ios.sh'
+      - 'scripts/build-ikernel-ios.sh'
       - '.github/workflows/ios-host.yml'
       - 'docs/ios-host-port.md'
   pull_request:
     paths:
       - 'ios-host/**'
+      - 'kernel/**'
+      - 'tools/fwprep/**'
       - 'scripts/build-ios-host.sh'
+      - 'scripts/build-fwprep-ios.sh'
+      - 'scripts/build-ikernel-ios.sh'
       - '.github/workflows/ios-host.yml'
       - 'docs/ios-host-port.md'
   workflow_dispatch:
@@ -30,11 +44,12 @@ permissions:
 
 env:
   XCODE_VERSION: "27.2"
+  GO_VERSION: "1.26.0"
 
 jobs:
   build:
     runs-on: macos-26-intel  # macOS 26 Tahoe, Intel (x64)
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -50,8 +65,19 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: tools/fwprep/go.sum
+
+      - name: Build fwprep (Go c-archive) and ikernel (static library)
+        run: |
+          scripts/build-fwprep-ios.sh simulator
+          scripts/build-ikernel-ios.sh simulator
+          ls -lh build/ios/ build/ios/fwprep-simulator/ 2>/dev/null || true
+
       - name: Build iOS host (simulator, unsigned)
-        run: scripts/build-ios-host.sh simulator
+        run: DOUBLEAPPLE_SKIP_LIBS=1 scripts/build-ios-host.sh simulator
 
       - name: Archive app bundle
         run: |

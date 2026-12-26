@@ -5,6 +5,7 @@ import SwiftUI
 /// not guests here — this app runs on them.
 struct GuestPickerView: View {
     @State private var selected: Guest = .mac
+    @State private var showingSetup = false
     private var documents: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
@@ -42,14 +43,17 @@ struct GuestPickerView: View {
                     Text("\(selected.name) · \(selected.model)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Button("Prepare & Boot \(selected.system)") {
-                        // TODO(ios-host): download firmware, run fwprep, start ikernel.
-                        // See docs/ios-host-port.md for the port plan and blockers.
+                    Button(selected.isInstalled(documents: documents)
+                           ? "Boot \(selected.system)"
+                           : "Install \(selected.system)") {
+                        showingSetup = true
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(true)  // enabled once the host bridge lands
                 }
                 .padding()
+            }
+            .sheet(isPresented: $showingSetup) {
+                SetupView(guest: selected, documents: documents)
             }
         }
     }

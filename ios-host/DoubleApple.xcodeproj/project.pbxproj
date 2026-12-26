@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AA0000810000000000000001 /* FirmwareDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000001 /* FirmwareDownloader.swift */; };
+		AA0000810000000000000002 /* FirmwareInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000002 /* FirmwareInstaller.swift */; };
+		AA0000810000000000000003 /* BootController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000003 /* BootController.swift */; };
+		AA0000810000000000000004 /* PanelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000004 /* PanelClient.swift */; };
+		AA0000810000000000000005 /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000005 /* SetupView.swift */; };
+		AA0000810000000000000006 /* FwprepBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000006 /* FwprepBridge.c */; };
+		AA0000810000000000000007 /* IkernelBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000710000000000000007 /* IkernelBridge.c */; };
+		AA0000820000000000000001 /* libfwprep.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000720000000000000001 /* libfwprep.a */; };
+		AA0000820000000000000002 /* libikernel.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000720000000000000002 /* libikernel.a */; };
 		AA0000010000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000110000000000000001 /* Assets.xcassets */; };
 		AA0000020000000000000002 /* DoubleAppleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000120000000000000002 /* DoubleAppleApp.swift */; };
 		AA0000030000000000000003 /* Guest.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000130000000000000003 /* Guest.swift */; };
@@ -19,6 +28,15 @@
 		AA0000130000000000000003 /* Guest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Guest.swift; sourceTree = "<group>"; };
 		AA0000140000000000000004 /* GuestPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestPickerView.swift; sourceTree = "<group>"; };
 		AA0000150000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA0000710000000000000001 /* FirmwareDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareDownloader.swift; sourceTree = "<group>"; };
+		AA0000710000000000000002 /* FirmwareInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareInstaller.swift; sourceTree = "<group>"; };
+		AA0000710000000000000003 /* BootController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootController.swift; sourceTree = "<group>"; };
+		AA0000710000000000000004 /* PanelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelClient.swift; sourceTree = "<group>"; };
+		AA0000710000000000000005 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
+		AA0000710000000000000006 /* FwprepBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = FwprepBridge.c; sourceTree = "<group>"; };
+		AA0000710000000000000007 /* IkernelBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = IkernelBridge.c; sourceTree = "<group>"; };
+		AA0000720000000000000001 /* libfwprep.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libfwprep.a; path = "../build/ios/fwprep-device/libfwprep.a"; sourceTree = "<group>"; };
+		AA0000720000000000000002 /* libikernel.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libikernel.a; path = "../build/ios/libikernel-device.a"; sourceTree = "<group>"; };
 		AA0000160000000000000006 /* DoubleApple.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DoubleApple.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -27,6 +45,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0000820000000000000001 /* libfwprep.a in Frameworks */,
+				AA0000820000000000000002 /* libikernel.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -55,6 +75,13 @@
 				AA0000120000000000000002 /* DoubleAppleApp.swift */,
 				AA0000130000000000000003 /* Guest.swift */,
 				AA0000140000000000000004 /* GuestPickerView.swift */,
+				AA0000710000000000000001 /* FirmwareDownloader.swift */,
+				AA0000710000000000000002 /* FirmwareInstaller.swift */,
+				AA0000710000000000000003 /* BootController.swift */,
+				AA0000710000000000000004 /* PanelClient.swift */,
+				AA0000710000000000000005 /* SetupView.swift */,
+				AA0000710000000000000006 /* FwprepBridge.c */,
+				AA0000710000000000000007 /* IkernelBridge.c */,
 				AA0000110000000000000001 /* Assets.xcassets */,
 				AA0000150000000000000005 /* Info.plist */,
 			);
@@ -133,6 +160,13 @@
 				AA0000020000000000000002 /* DoubleAppleApp.swift in Sources */,
 				AA0000030000000000000003 /* Guest.swift in Sources */,
 				AA0000040000000000000004 /* GuestPickerView.swift in Sources */,
+				AA0000810000000000000001 /* FirmwareDownloader.swift in Sources */,
+				AA0000810000000000000002 /* FirmwareInstaller.swift in Sources */,
+				AA0000810000000000000003 /* BootController.swift in Sources */,
+				AA0000810000000000000004 /* PanelClient.swift in Sources */,
+				AA0000810000000000000005 /* SetupView.swift in Sources */,
+				AA0000810000000000000006 /* FwprepBridge.c in Sources */,
+				AA0000810000000000000007 /* IkernelBridge.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,6 +217,9 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.doubleapple.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/../kernel $(SRCROOT)/DoubleApple";
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../build/ios $(SRCROOT)/../build/ios/fwprep-device";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -206,6 +243,9 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.doubleapple.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/../kernel $(SRCROOT)/DoubleApple";
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../build/ios $(SRCROOT)/../build/ios/fwprep-device";
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

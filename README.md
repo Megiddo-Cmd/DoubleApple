@@ -23,10 +23,12 @@ ordinary app, without root or flashing. There is no CPU emulation and no hypervi
 program, `ikernel`, stands in for Apple's XNU kernel — the same trick upstream iDroid uses on
 Android, now hosted on iOS/iPadOS itself.
 
-> **Work in progress.** The iOS host is a skeleton: the guest catalogue and picker UI are in
-> `ios-host/`, and booting a real guest needs the kernel trap port described in
-> [docs/ios-host-port.md](docs/ios-host-port.md). DoubleApple contains no Apple software: the
-> app downloads the firmware directly from Apple's servers onto your device.
+> **Work in progress.** The iOS host now has the full install and boot flow — pick a guest,
+> download its firmware from Apple (resumable), prepare it on the device with fwprep, then
+> boot it. What remains is the kernel's Darwin trap port (iOS has no seccomp; see
+> [docs/ios-host-port.md](docs/ios-host-port.md)), so a guest does not boot on iOS yet.
+> DoubleApple contains no Apple software: the app downloads the firmware directly from
+> Apple's servers onto your device.
 
 ## Supported guests
 
@@ -39,10 +41,10 @@ iOS and iPadOS are **not** guests in DoubleApple — this app runs on them. The 
 | **tvOS 27.3** (24K312) ([guide](docs/tvos.md)) | Apple TV 4K | Experimental | 5 GB | 26 GB |
 | **HomeView Software 27.3** (24V669) ([guide](docs/homeview.md)) | Apple HomeView | Experimental | 7.4 GB | 29 GB |
 
-The table above is the **target** guest catalogue for the iOS host. In the current skeleton
-the picker in `ios-host/` only lists these guests — downloading firmware and booting a guest
-on iOS is not implemented yet (see the [port plan](docs/ios-host-port.md)). Once the port lands,
-guests will be installed side by side, each with its own apps and data, one running at a time.
+Pick one on the welcome screen: the app checks the device, downloads that guest's firmware
+from Apple's servers (resumable, ~5–14 GB), prepares it on the device with fwprep, then
+boots it. Guests are installed side by side, each with its own apps and data, one running at
+a time. In the experimental ones, some system services and apps do not work yet.
 
 ## How it works
 
@@ -74,21 +76,32 @@ For technical details, see [docs/architecture.md](docs/architecture.md),
 
 ## Getting started
 
-1. Open `ios-host/DoubleApple.xcodeproj` in Xcode and build the **DoubleApple** scheme
-   (iOS 17+, Swift 5), or run `scripts/build-ios-host.sh` on a Mac. CI builds it unsigned on
-   every push that touches `ios-host/` (the *iOS Host* workflow).
-2. The welcome screen lists the target guests, but the boot button is currently disabled:
-   the skeleton does not download firmware or boot a guest yet. The planned flow once the
-   kernel trap port is done is: pick a guest, download the firmware (~5–14 GB, resumable)
-   from Apple's servers, prepare it on the device, then boot it (first boot takes a few
-   minutes at the Apple logo; macOS would start at its login window). Track progress in
-   [docs/ios-host-port.md](docs/ios-host-port.md).
+1. Build the host on a Mac with Xcode and Go:
+
+   ```sh
+   scripts/build-ios-host.sh          # simulator (default) or: device
+   ```
+
+   That builds the two libraries the app links — `libfwprep.a` (tools/fwprep as a Go
+   c-archive) and `libikernel.a` (kernel/ as a static library) — then builds the
+   **DoubleApple** scheme unsigned. CI does the same on every push that touches the host
+   (the *iOS Host* workflow, on the macOS 26 Tahoe Intel runner).
+2. In the app, pick a guest and follow the setup: check the device, download the firmware
+   (~5–14 GB, resumable) from Apple's servers, then prepare it on the device (about two
+   minutes; fwprep unpacks the IPSW, prepares the shared cache and makes the Data volume).
+3. **Boot.** The first boot of a fresh guest takes a few minutes at the Apple logo, like
+   setting up a newly restored device. macOS starts at its login window instead: sign in as
+   `darwin` with the password `darwin`.
+
+> The download, preparation and boot wiring above is implemented; a guest actually booting
+> on iOS still needs the kernel trap port (the seccomp replacement). See
+> [docs/ios-host-port.md](docs/ios-host-port.md) for status.
 
 ## Repository layout
 
 | Path | Role |
 | --- | --- |
-| `ios-host/` | The iOS/iPadOS host app (SwiftUI) — currently a skeleton: guest catalogue and picker UI; boot and display/touch/audio bridges are planned (see the port plan) |
+| `ios-host/` | The iOS/iPadOS host app (SwiftUI): guest picker, firmware download, on-device preparation (fwprep), boot, and the panel display/touch bridge |
 | `kernel/` | `ikernel` (C++20): traps, BSD, Mach/IPC/MIG, VM, IOKit, IOSurface, host links |
 | `tools/fwprep/` | Firmware preparation (Go): unpacks the IPSW, prepares the dyld shared cache, builds the IOKit registry |
 | `gpu/` | Hardware rendering: `gpu-host`, Metal bundle compat stubs, device records |
@@ -106,6 +119,12 @@ For technical details, see [docs/architecture.md](docs/architecture.md),
   host features (CarPlay, cellular, Sileo, Dynamic Island, the phone clock companion) stay
   disabled. Every former `Device.PHONE`/`Device.PAD` reference (~120) was rewritten to
   `ios()`/`defaultDevice()`/the current guest.
+- **Install & boot on iOS:** `ios-host/` downloads each guest's firmware members with
+  resumable range requests (`FirmwareDownloader`), prepares the root on-device with fwprep
+  linked in as a Go c-archive (`FirmwareInstaller`, `scripts/build-fwprep-ios.sh`), and
+  boots ikernel linked in as a static library (`BootController`,
+  `scripts/build-ikernel-ios.sh`), rendering the guest through the panel socket
+  (`PanelClient`).
 - **Builds:** a new *iOS Host* workflow (`.github/workflows/ios-host.yml`) builds the iOS app
   unsigned on a Mac runner; `scripts/build-ios-host.sh` wraps `xcodebuild` locally. The APK
   workflow gained a check that the iPhone/iPad guests stay gone.
